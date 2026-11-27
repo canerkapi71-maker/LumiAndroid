@@ -1,31 +1,19 @@
-# Lumi · 365 Gün İngilizce — Android projesi
+# Lumi 2.0 — 365 Günlük İngilizce Öğrenme Uygulaması
 
-Bu proje, kullanıcının gönderdiği `index(1).html` içindeki Lumi arayüzünü, dersleri ve ilerleme yapısını uygulama içinde yerel olarak açar. Seslendirme ise WebView/uzak ses sunucusu yerine Android'in yerel `TextToSpeech` motoruna aktarılmıştır.
+Lumi, Android WebView tabanlı ve çevrimdışı ders içeriğiyle çalışan bir İngilizce öğrenme uygulamasıdır. Bu sürümde günlük ders üretimi, A1–B2 müfredat akışı ve tekrar sistemi genişletilmiştir.
 
-## Gerekenler
-- Android Studio (Android SDK Platform 35 ve Build Tools kurulmalı)
-- JDK 17 (Android Studio'nun gömülü JDK'sı kullanılabilir)
-- İlk derlemede internet (Gradle ve Android Gradle Plugin indirmeleri için)
+## Eğitim yapısı
+- 12 ünite ve 365 günlük öğrenme yolu
+- A1, A2, B1 ve B2 seviyelerinde kademeli ilerleme
+- Her gün farklı konu başlığı ve yeni kelime hedefi
+- Günlük kelime, örnek cümle, çeviri, kelime sıralama ve eşleştirme egzersizleri
+- Haftalık aralıklı tekrar ve ünite sonu değerlendirmeleri
+- Yanlış cevapların tekrar kuyruğuna alınması
+- XP, günlük hedef, seri, rozet ve öğrenme yolu
+- Android yerel metin seslendirme (TTS) desteği
 
-## APK oluşturma — Windows
-1. ZIP'i klasöre çıkarın.
-2. Android Studio'yu açın ve `LumiAndroid` klasörünü **Open** ile seçin.
-3. Gradle senkronizasyonunun bitmesini bekleyin; SDK 35 eksikse Android Studio'nun kurmasına izin verin.
-4. Terminalde proje klasöründe şu komutu çalıştırın:
+## Derleme
+GitHub Actions, `gradle :app:assembleDebug` komutuyla APK üretir.
 
-   `gradlew.bat assembleDebug`
-
-5. APK şu konumda oluşur:
-
-   `app\build\outputs\apk\debug\app-debug.apk`
-
-Android Studio'da Build > Build Bundle(s) / APK(s) > Build APK(s) seçeneği de kullanılabilir.
-
-## Seslendirmeyi etkinleştirme
-- Uygulama seslendirmeyi Android'in İngilizce (ABD) TTS motoruyla yapar; Lumi için harici ses sunucusuna bağlanmaz.
-- Telefonda İngilizce ses verisi kurulu değilse uygulama kurulum ekranını açmayı teklif eder.
-- Gerekirse Ayarlar > Ek ayarlar / Erişilebilirlik > Metin okuma çıkışı bölümünden Google Metin Okuma motorunu seçip İngilizce (ABD) sesini indirin.
-- Ses paketi indirildikten sonra seslendirme internet olmadan da çalışabilir. Bazı TTS motorları seçilen ses için çevrim içi ses kullanabilir; çevrim dışı çalışması için indirilebilir/offline İngilizce ses seçilmelidir.
-
-## Teknik not
-Arayüz HTML olarak uygulamanın `assets` klasörüne gömülüdür; bu bir web sitesini uzaktan açan WebView değildir. Android APK, yerel Activity, yerel dosyalar ve Android TTS köprüsü içerir. Arayüzün tamamını Kotlin Compose ile sıfırdan yeniden yazmak ayrı ve daha büyük bir projedir.
+## Yayın öncesi kontrol listesi
+Bu ZIP kaynak kodudur; mağazaya yayınlamadan önce gerçek cihazlarda test yapılmalıdır. Özellikle farklı Android sürümleri, ekran boyutları, çevrimdışı çalışma, TTS motoru, erişilebilirlik, veri yedekleme ve gizlilik metinleri kontrol edilmelidir. Google Play için imzalı release APK/AAB, uygulama kimliği, ikon, ekran görüntüleri, içerik derecelendirmesi ve gizlilik politikası ayrıca hazırlanmalıdır.
