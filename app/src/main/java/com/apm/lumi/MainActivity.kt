@@ -2,9 +2,13 @@ package com.apm.lumi
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.webkit.JavascriptInterface
@@ -12,12 +16,16 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.Manifest
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var webView: WebView
     private var tts: TextToSpeech? = null
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var pendingListening = false
+    private val audioPermissionRequest = 4102
     @Volatile private var ttsReady = false
     @Volatile private var lastChunkId = ""
     private val utteranceCounter = AtomicInteger(0)
@@ -49,6 +57,83 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         webView.addJavascriptInterface(LumiBridge(), "LumiNative")
         setContentView(webView)
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    private fun ensureSpeechRecognizer() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            notifySpeechError("Bu cihazda konuşma tanıma hizmeti bulunamadı.")
+            return
+        }
+        if (speechRecognizer != null) return
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    runOnUiThread { webView.evaluateJavascript("window.onLumiSpeechReady && window.onLumiSpeechReady();", null) }
+                }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error: Int) {
+                    val message = when (error) {
+                        SpeechRecognizer.ERROR_AUDIO -> "Mikrofon hatası. Tekrar deneyebilirsin."
+                        SpeechRecognizer.ERROR_CLIENT -> "Konuşma oturumu sonlandı. Tekrar dene."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mikrofon izni gerekli."
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Ses tanıma için internet bağlantısı gerekli."
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Konuşmanı anlayamadım. Biraz daha net söyleyip tekrar dene."
+                        else -> "Ses algılanamadı. Lütfen tekrar dene."
+                    }
+                    notifySpeechError(message)
+                }
+                override fun onResults(results: Bundle?) {
+                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    if (text.isBlank()) notifySpeechError("Konuşmanı anlayamadım. Tekrar deneyebilirsin.")
+                    else runOnUiThread { webView.evaluateJavascript("window.onLumiSpeechResult && window.onLumiSpeechResult(${jsString(text)});", null) }
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+        }
+    }
+
+    private fun notifySpeechError(message: String) {
+        runOnUiThread {
+            if (::webView.isInitialized) webView.evaluateJavascript("window.onLumiSpeechError && window.onLumiSpeechError(${jsString(message)});", null)
+        }
+    }
+
+    private fun beginSpeechRecognition() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingListening = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), audioPermissionRequest)
+            return
+        }
+        ensureSpeechRecognizer()
+        val recognizer = speechRecognizer ?: return
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak English")
+        }
+        try { recognizer.startListening(intent) }
+        catch (_: Exception) { notifySpeechError("Mikrofon başlatılamadı. Tekrar deneyebilirsin.") }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == audioPermissionRequest) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED && pendingListening) {
+                pendingListening = false
+                beginSpeechRecognition()
+            } else {
+                pendingListening = false
+                notifySpeechError("Sesli konuşma için mikrofon iznine izin vermelisin.")
+            }
+        }
     }
 
     override fun onInit(status: Int) {
@@ -129,6 +214,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         fun isReady(): Boolean = ttsReady
 
         @JavascriptInterface
+        fun startListening() {
+            runOnUiThread { beginSpeechRecognition() }
+        }
+
+        @JavascriptInterface
+        fun stopListening() {
+            runOnUiThread { try { speechRecognizer?.stopListening() } catch (_: Exception) {} }
+        }
+
+        @JavascriptInterface
         fun installEnglishVoice() {
             runOnUiThread {
                 try {
@@ -167,6 +262,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         tts?.stop()
         tts?.shutdown()
+        speechRecognizer?.cancel()
+        speechRecognizer?.destroy()
+        speechRecognizer = null
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("LumiNative")
             webView.destroy()
