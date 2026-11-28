@@ -2,11 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-    function activeUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().active == true; }
+    function activeUser() { return hasProfile() && profile().active == true; }
     function admin() { return activeUser() && profile().role == 'admin'; }
-    function canProducts() { return admin() || (activeUser() && profile().permissions.products == true); }
-    function canStock() { return admin() || (activeUser() && profile().permissions.stock == true); }
+    function allowed(key) { return admin() || (activeUser() && profile().permissions[key] == true); }
+    function canProducts() { return allowed('products'); }
+    function canStock() { return allowed('stock'); }
+    function canSales() { return allowed('sales'); }
+    function canCustomers() { return allowed('customers'); }
+    function canReports() { return allowed('reports'); }
 
     match /users/{uid} {
       allow read: if admin() || (signedIn() && request.auth.uid == uid);
@@ -16,12 +21,26 @@ service cloud.firestore {
     match /products/{productId} {
       allow read: if activeUser();
       allow create, delete: if canProducts();
-      allow update: if canProducts() ||
-        (canStock() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']));
+      allow update: if canProducts() || ((canStock() || canSales()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']));
     }
     match /stock_movements/{movementId} {
-      allow read: if canStock();
-      allow create: if canStock();
+      allow read: if canStock() || canReports();
+      allow create: if canStock() || canSales();
+      allow update, delete: if admin();
+    }
+    match /sales/{saleId} {
+      allow read: if canReports();
+      allow create: if canSales();
+      allow update, delete: if admin();
+    }
+    match /customers/{customerId} {
+      allow read: if canCustomers() || canSales() || canReports();
+      allow create, delete: if canCustomers();
+      allow update: if canCustomers() || (canSales() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
+    }
+    match /customer_transactions/{transactionId} {
+      allow read: if canCustomers() || canReports();
+      allow create: if canCustomers() || canSales();
       allow update, delete: if admin();
     }
   }

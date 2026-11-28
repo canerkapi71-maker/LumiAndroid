@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1030195541595",
+    "project_id": "apm-zuccaciye",
+    "storage_bucket": "apm-zuccaciye.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1030195541595:android:00d808a06279122069317e",
+        "android_client_info": {
+          "package_name": "com.apm.zucaciye"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC3A6IoyJGWkZvb8xACbhl3vGSfigwYUFM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

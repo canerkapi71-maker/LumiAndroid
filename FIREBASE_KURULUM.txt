@@ -1,0 +1,25 @@
+APM ZÜCCACİYE – FIREBASE ÜCRETSİZ KURULUM
+
+1) Firebase Console > Authentication > Sign-in method:
+   Email/Password açık olmalı.
+
+2) Firebase Console > Firestore Database > Rules:
+   Proje içindeki firestore.rules dosyasının tamamını kopyalayıp Rules alanına yapıştırın ve Publish/Yayınla'ya basın.
+
+3) İlk yönetici hesabı:
+   Authentication > Users kısmında yönetici e-postasıyla oluşturduğunuz hesabın UID değerini kopyalayın.
+   Firestore > Data > Start collection:
+     Collection ID: users
+     Document ID: (Authentication ekranından kopyalanan UID)
+   Alanlar:
+     name       string   Yönetici
+     email      string   yöneticinin e-posta adresi
+     role       string   admin
+     active     boolean  true
+     permissions map     boş map {}
+
+4) Firebase Storage açmayın. Uygulama ürün fotoğrafı yüklemez ve Firebase Storage paketini kullanmaz.
+
+5) GitHub deposuna proje içeriğini yükleyin. Actions sekmesinden Android APK iş akışını çalıştırın. Başarılı derlemeden sonra apm-zucaciye-apk Artifact'ini indirin.
+
+Not: PDF paylaşımında Android paylaşım ekranı açılır. Buradan WhatsApp'ı seçerek müşteriye gönderebilirsiniz. Uygulama WhatsApp'a kendiliğinden mesaj göndermez.

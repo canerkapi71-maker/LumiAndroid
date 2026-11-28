@@ -1,17 +1,21 @@
-import 'dart:io';
+import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:share_plus/share_plus.dart';
 import 'firebase_options.dart';
 
 const navy = Color(0xFF101B33);
 const panel = Color(0xFF192844);
 const accent = Color(0xFF58A6FF);
 const muted = Color(0xFF9BAAC3);
+final auth = FirebaseAuth.instance;
+final db = FirebaseFirestore.instance;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,356 +27,107 @@ class APMApp extends StatelessWidget {
   const APMApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'APM Züccaciye',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: navy,
+    title: 'APM Züccaciye', debugShowCheckedModeBanner: false,
+    theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: navy,
       colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
       appBarTheme: const AppBarTheme(backgroundColor: navy, elevation: 0),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true, fillColor: panel,
+      inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: panel,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: accent)),
-        labelStyle: const TextStyle(color: muted),
-      ),
+        labelStyle: const TextStyle(color: muted)),
       cardTheme: CardThemeData(color: panel, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-      useMaterial3: true,
-    ),
-    home: const AuthGate(),
-  );
+      useMaterial3: true),
+    home: const AuthGate());
 }
-
-final auth = FirebaseAuth.instance;
-final db = FirebaseFirestore.instance;
-final storage = FirebaseStorage.instance;
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
   @override
-  Widget build(BuildContext context) => StreamBuilder<User?>(
-    stream: auth.authStateChanges(),
-    builder: (context, snap) {
-      if (snap.connectionState == ConnectionState.waiting) return const LoadingPage();
-      if (snap.data == null) return const LoginPage();
-      return RoleGate(user: snap.data!);
-    },
-  );
+  Widget build(BuildContext context) => StreamBuilder<User?>(stream: auth.authStateChanges(), builder: (context, s) {
+    if (s.connectionState == ConnectionState.waiting) return const LoadingPage();
+    if (s.data == null) return const LoginPage();
+    return RoleGate(user: s.data!);
+  });
 }
-
-class LoadingPage extends StatelessWidget {
-  const LoadingPage({super.key});
-  @override
-  Widget build(BuildContext context) => const Scaffold(body: Center(child: CircularProgressIndicator()));
-}
-
+class LoadingPage extends StatelessWidget { const LoadingPage({super.key}); @override Widget build(BuildContext context) => const Scaffold(body: Center(child: CircularProgressIndicator())); }
 class RoleGate extends StatelessWidget {
-  final User user;
-  const RoleGate({super.key, required this.user});
+  final User user; const RoleGate({super.key, required this.user});
   @override
-  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-    stream: db.collection('users').doc(user.uid).snapshots(),
-    builder: (context, snap) {
-      if (snap.connectionState == ConnectionState.waiting) return const LoadingPage();
-      final data = snap.data?.data();
-      if (data == null) {
-        return Scaffold(
-          appBar: AppBar(title: const Text('Hesap yetkilendirmesi')),
-          body: Center(child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.lock_outline, size: 48, color: accent),
-              const SizedBox(height: 12),
-              const Text('Hesabınız henüz bir yönetici tarafından yetkilendirilmedi.', textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-              Text('UID: ${user.uid}', style: const TextStyle(color: muted, fontSize: 12), textAlign: TextAlign.center),
-              const SizedBox(height: 20),
-              FilledButton.tonal(onPressed: () => auth.signOut(), child: const Text('Çıkış yap')),
-            ]),
-          )),
-        );
-      }
-      if (data['active'] == false) {
-        return Scaffold(appBar: AppBar(title: const Text('Hesap kapalı')), body: const Center(child: Text('Bu kullanıcı hesabı devre dışı bırakılmış.')));
-      }
-      return HomePage(user: user, profile: data);
-    },
-  );
+  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: db.collection('users').doc(user.uid).snapshots(), builder: (context,s) {
+    if (s.connectionState == ConnectionState.waiting) return const LoadingPage();
+    final d=s.data?.data();
+    if (d == null) return Scaffold(appBar: AppBar(title: const Text('Hesap yetkilendirmesi')), body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock_outline,size:48,color:accent), const SizedBox(height:12), const Text('Hesabınız henüz bir yönetici tarafından yetkilendirilmedi.',textAlign:TextAlign.center), const SizedBox(height:18), FilledButton.tonal(onPressed:()=>auth.signOut(),child:const Text('Çıkış yap'))]))));
+    if (d['active']==false) return Scaffold(body: Center(child: Column(mainAxisSize:MainAxisSize.min,children:[const Text('Hesabınız devre dışı.'),TextButton(onPressed:()=>auth.signOut(),child:const Text('Çıkış yap'))])));
+    return HomePage(user:user,profile:d);
+  });
 }
 
-class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
-  @override
-  State<LoginPage> createState() => _LoginPageState();
-}
+class LoginPage extends StatefulWidget { const LoginPage({super.key}); @override State<LoginPage> createState()=>_LoginPageState(); }
 class _LoginPageState extends State<LoginPage> {
-  final email = TextEditingController(), password = TextEditingController();
-  bool busy = false, hide = true;
-  String? error;
-  Future<void> login() async {
-    if (email.text.trim().isEmpty || password.text.isEmpty) return;
-    setState(() { busy = true; error = null; });
-    try { await auth.signInWithEmailAndPassword(email: email.text.trim(), password: password.text); }
-    on FirebaseAuthException catch (e) { setState(() => error = authMessage(e)); }
-    catch (e) { setState(() => error = 'Giriş yapılamadı: $e'); }
-    if (mounted) setState(() => busy = false);
-  }
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 440),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(width: 82, height: 82, decoration: BoxDecoration(color: accent.withOpacity(.15), borderRadius: BorderRadius.circular(24)), child: const Icon(Icons.storefront_rounded, size: 44, color: accent)),
-        const SizedBox(height: 24),
-        const Text('APM ZÜCCACİYE', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-        const SizedBox(height: 6),
-        const Text('Ürün • Fiyat • Stok Yönetimi', style: TextStyle(color: muted)),
-        const SizedBox(height: 32),
-        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'E-posta / kullanıcı hesabı', prefixIcon: Icon(Icons.person_outline))),
-        const SizedBox(height: 14),
-        TextField(controller: password, obscureText: hide, onSubmitted: (_) => login(), decoration: InputDecoration(labelText: 'Şifre', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide), icon: Icon(hide ? Icons.visibility : Icons.visibility_off)))),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
-        const SizedBox(height: 22),
-        FilledButton(onPressed: busy ? null : login, style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)), child: busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('GİRİŞ YAP')),
-        const SizedBox(height: 14),
-        const Text('Hesap oluşturma işlemi yönetici tarafından yapılır.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
-      ]),
-    )))),
-  );
+  final email=TextEditingController(), password=TextEditingController(); bool busy=false,hide=true; String? error;
+  Future<void> login() async { if(email.text.trim().isEmpty||password.text.isEmpty)return; setState(() { busy=true; error=null; }); try { await auth.signInWithEmailAndPassword(email:email.text.trim(),password:password.text); } on FirebaseAuthException catch(e){error=authMessage(e);} catch(e){error='Giriş yapılamadı: $e';} if(mounted)setState(()=>busy=false); }
+  @override Widget build(BuildContext context)=>Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[Container(height:82,decoration:BoxDecoration(color:accent.withOpacity(.15),borderRadius:BorderRadius.circular(24)),child:const Icon(Icons.storefront_rounded,size:44,color:accent)),const SizedBox(height:24),const Text('APM ZÜCCACİYE',textAlign:TextAlign.center,style:TextStyle(fontSize:27,fontWeight:FontWeight.w900,letterSpacing:1.2)),const SizedBox(height:6),const Text('Satış • Stok • Cari • Raporlama',textAlign:TextAlign.center,style:TextStyle(color:muted)),const SizedBox(height:32),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-posta',prefixIcon:Icon(Icons.person_outline))),const SizedBox(height:14),TextField(controller:password,obscureText:hide,onSubmitted:(_)=>login(),decoration:InputDecoration(labelText:'Şifre',prefixIcon:const Icon(Icons.lock_outline),suffixIcon:IconButton(onPressed:()=>setState(()=>hide=!hide),icon:Icon(hide?Icons.visibility:Icons.visibility_off)))),if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.redAccent))),const SizedBox(height:22),FilledButton(onPressed:busy?null:login,style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:16)),child:busy?const CircularProgressIndicator():const Text('GİRİŞ YAP')),const SizedBox(height:14),const Text('Hesap oluşturma işlemi yönetici tarafından yapılır.',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:12))]))))));
 }
+String authMessage(FirebaseAuthException e){switch(e.code){case'user-not-found':case'invalid-credential':case'wrong-password':return'E-posta veya şifre hatalı.';case'invalid-email':return'Geçerli bir e-posta girin.';case'email-already-in-use':return'Bu e-posta zaten kayıtlı.';case'too-many-requests':return'Çok fazla deneme yapıldı. Daha sonra tekrar deneyin.';default:return e.message??'Kimlik doğrulama hatası.';}}
 
-String authMessage(FirebaseAuthException e) {
-  switch (e.code) {
-    case 'user-not-found': case 'invalid-credential': case 'wrong-password': return 'E-posta veya şifre hatalı.';
-    case 'invalid-email': return 'Geçerli bir e-posta adresi girin.';
-    case 'too-many-requests': return 'Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.';
-    default: return e.message ?? 'Giriş hatası.';
-  }
-}
+class HomePage extends StatefulWidget { final User user; final Map<String,dynamic> profile; const HomePage({super.key,required this.user,required this.profile}); @override State<HomePage> createState()=>_HomePageState(); }
+class _HomePageState extends State<HomePage>{int index=0; bool get admin=>widget.profile['role']=='admin'; bool can(String k)=>admin||((widget.profile['permissions'] as Map?)?[k]==true);
+ @override Widget build(BuildContext context){final pages=<Widget>[const SearchPage()];final nav=<NavigationDestination>[const NavigationDestination(icon:Icon(Icons.search),label:'Bul')];
+ if(can('sales')){pages.add(const SalesPage());nav.add(const NavigationDestination(icon:Icon(Icons.point_of_sale),label:'Satış'));}
+ if(can('products')){pages.add(const ProductsPage());nav.add(const NavigationDestination(icon:Icon(Icons.inventory_2_outlined),label:'Ürünler'));}
+ if(can('stock')){pages.add(const StockPage());nav.add(const NavigationDestination(icon:Icon(Icons.warehouse_outlined),label:'Stok'));}
+ pages.add(MorePage(admin:admin,canCustomers:can('customers'),canReports:can('reports')));nav.add(const NavigationDestination(icon:Icon(Icons.grid_view),label:'Diğer'));
+ final selected=index.clamp(0,pages.length-1);return Scaffold(appBar:AppBar(title:const Text('APM Züccaciye',style:TextStyle(fontWeight:FontWeight.bold)),actions:[Padding(padding:const EdgeInsets.only(right:8),child:Center(child:Text(widget.profile['name']??'Kullanıcı',style:const TextStyle(color:muted)))),IconButton(tooltip:'Çıkış yap',onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout))]),body:IndexedStack(index:selected,children:pages),bottomNavigationBar:NavigationBar(selectedIndex:selected,onDestinationSelected:(v)=>setState(()=>index=v),destinations:nav));}}
+class MorePage extends StatelessWidget{final bool admin,canCustomers,canReports;const MorePage({super.key,required this.admin,required this.canCustomers,required this.canReports});@override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(14),children:[const Text('DİĞER İŞLEMLER',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),if(canCustomers)Card(child:ListTile(leading:const Icon(Icons.people_alt_outlined,color:accent),title:const Text('Cari hesaplar'),subtitle:const Text('Müşteriler, borçlar ve tahsilatlar'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CustomersPage())))),if(canReports)Card(child:ListTile(leading:const Icon(Icons.analytics_outlined,color:accent),title:const Text('Raporlama merkezi'),subtitle:const Text('Satış, stok, en çok satılan ve cari raporları'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReportsPage())))),if(admin)Card(child:ListTile(leading:const Icon(Icons.manage_accounts_outlined,color:accent),title:const Text('Personel ve yetkiler'),subtitle:const Text('Personel hesabı aç ve izinleri düzenle'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const UsersPage()))))]);}
 
-class HomePage extends StatefulWidget {
-  final User user; final Map<String, dynamic> profile;
-  const HomePage({super.key, required this.user, required this.profile});
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-class _HomePageState extends State<HomePage> {
-  int tab = 0;
-  bool get admin => widget.profile['role'] == 'admin';
-  bool can(String key) => admin || (widget.profile['permissions'] is Map && widget.profile['permissions'][key] == true);
-  @override
-  Widget build(BuildContext context) {
-    final pages = <Widget>[
-      SearchPage(),
-      if (can('products')) const ProductsPage(),
-      if (can('stock')) const StockPage(),
-      if (admin) const UsersPage(),
-    ];
-    final destinations = <NavigationDestination>[
-      const NavigationDestination(icon: Icon(Icons.search), label: 'Ürün bul'),
-      if (can('products')) const NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Ürünler'),
-      if (can('stock')) const NavigationDestination(icon: Icon(Icons.warehouse_outlined), label: 'Stok'),
-      if (admin) const NavigationDestination(icon: Icon(Icons.people_outline), label: 'Kullanıcılar'),
-    ];
-    final selectedPage = tab.clamp(0, pages.length - 1);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('APM Züccaciye', style: TextStyle(fontWeight: FontWeight.bold)),
-        actions: [Padding(padding: const EdgeInsets.only(right: 8), child: Center(child: Text(widget.profile['name'] ?? 'Kullanıcı', style: const TextStyle(color: muted)))), IconButton(tooltip: 'Çıkış yap', onPressed: () => auth.signOut(), icon: const Icon(Icons.logout))],
-      ),
-      body: IndexedStack(index: selectedPage, children: pages),
-      bottomNavigationBar: NavigationBar(selectedIndex: selectedPage, onDestinationSelected: (v) => setState(() => tab = v), destinations: destinations),
-    );
-  }
-}
+class SearchPage extends StatefulWidget{const SearchPage({super.key});@override State<SearchPage> createState()=>_SearchPageState();}
+class _SearchPageState extends State<SearchPage>{final search=TextEditingController();String term='';@override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.all(16),child:Column(children:[Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF203B66),Color(0xFF172943)]),borderRadius:BorderRadius.circular(20)),child:const Row(children:[Icon(Icons.qr_code_scanner,size:38,color:accent),SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Ürün fiyatını hemen bul',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),SizedBox(height:4),Text('Barkod okut veya ürün adını yaz',style:TextStyle(color:muted,fontSize:12))]))])),const SizedBox(height:16),TextField(controller:search,onChanged:(v)=>setState(()=>term=v.trim()),decoration:InputDecoration(hintText:'Ürün adı veya barkod...',prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(onPressed:()async{final c=await scanBarcode(context);if(c!=null&&mounted){search.text=c;setState(()=>term=c);}},icon:const Icon(Icons.qr_code_scanner,color:accent)))),const SizedBox(height:12),Expanded(child:term.isEmpty?const Center(child:Text('Aramak için ürün adı veya barkod girin',style:TextStyle(color:muted))):StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('products').snapshots(),builder:(context,s){if(s.hasError)return Text('Arama hatası: ${s.error}');if(!s.hasData)return const Center(child:CircularProgressIndicator());final q=term.toLowerCase();final docs=s.data!.docs.where((d){final x=d.data();return (x['name']??'').toString().toLowerCase().contains(q)||(x['barcode']??'').toString().contains(q);}).toList();if(docs.isEmpty)return const Center(child:Text('Ürün bulunamadı.'));return ListView.separated(itemCount:docs.length,separatorBuilder:(_,__)=>const SizedBox(height:8),itemBuilder:(c,i)=>ProductTile(data:docs[i].data()));}))]));}
+class ProductTile extends StatelessWidget{final Map<String,dynamic> data;const ProductTile({super.key,required this.data});@override Widget build(BuildContext context){final p=(data['price'] as num?)?.toDouble()??0;final d=(data['discountPrice'] as num?)?.toDouble();final has=d!=null&&d>0&&d<p;return Card(child:ListTile(leading:const CircleAvatar(backgroundColor:navy,child:Icon(Icons.inventory_2,color:accent)),title:Text(data['name']??'Ürün'),subtitle:Text('Barkod: ${data['barcode']??'-'} • Stok: ${data['stock']??0}'),trailing:Text('${(has?d:p).toStringAsFixed(2)} ₺',style:const TextStyle(color:Color(0xFF71D7A2),fontSize:17,fontWeight:FontWeight.bold))));}}
 
-class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
-  @override
-  State<SearchPage> createState() => _SearchPageState();
-}
-class _SearchPageState extends State<SearchPage> {
-  final search = TextEditingController();
-  String term = '';
-  @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.all(16), child: Column(children: [
-    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF203B66), Color(0xFF172943)]), borderRadius: BorderRadius.circular(20)), child: const Row(children: [
-      Icon(Icons.qr_code_scanner, size: 38, color: accent), SizedBox(width: 14),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Ürün fiyatını hemen bul', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), SizedBox(height: 4), Text('Barkod okut veya ürün adını yaz', style: TextStyle(color: muted, fontSize: 12))]))
-    ])),
-    const SizedBox(height: 16),
-    TextField(controller: search, onChanged: (v) => setState(() => term = v.trim()), decoration: InputDecoration(hintText: 'Ürün adı veya barkod...', prefixIcon: const Icon(Icons.search), suffixIcon: IconButton(tooltip: 'Kamerayla barkod okut', onPressed: () async {
-      final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const ScannerPage()));
-      if (code != null && mounted) { search.text = code; setState(() => term = code); }
-    }, icon: const Icon(Icons.qr_code_scanner, color: accent)))),
-    const SizedBox(height: 12),
-    Expanded(child: term.isEmpty ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.manage_search, size: 58, color: muted), SizedBox(height: 12), Text('Aramak için ürün adı veya barkod girin', style: TextStyle(color: muted))])) : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: db.collection('products').where('searchTokens', arrayContains: term.toLowerCase()).limit(30).snapshots(),
-      builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text('Arama hatası: ${snap.error}'));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final docs = snap.data!.docs;
-        if (docs.isEmpty) return const Center(child: Text('Ürün bulunamadı.', style: TextStyle(color: muted)));
-        return ListView.separated(itemCount: docs.length, separatorBuilder: (_, __) => const SizedBox(height: 8), itemBuilder: (context, i) => ProductResult(data: docs[i].data()));
-      },
-    ))
-  ]));
-}
-
-class ProductResult extends StatelessWidget {
-  final Map<String, dynamic> data;
-  const ProductResult({super.key, required this.data});
-  @override
-  Widget build(BuildContext context) {
-    final price = (data['price'] as num?)?.toDouble() ?? 0;
-    final discount = (data['discountPrice'] as num?)?.toDouble();
-    final hasDiscount = discount != null && discount > 0 && discount < price;
-    return Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-      ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 72, height: 72, child: data['imageUrl'] != null && data['imageUrl'] != '' ? Image.network(data['imageUrl'], fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.inventory_2, size: 36, color: muted)) : const Icon(Icons.inventory_2, size: 36, color: muted))),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(data['name'] ?? 'İsimsiz ürün', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        const SizedBox(height: 4), Text('Barkod: ${data['barcode'] ?? '-'}', style: const TextStyle(color: muted, fontSize: 12)),
-        Text('Stok: ${data['stock'] ?? 0}', style: const TextStyle(color: muted, fontSize: 12)),
-      ])),
-      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        if (hasDiscount) Text('${price.toStringAsFixed(2)} ₺', style: const TextStyle(color: muted, decoration: TextDecoration.lineThrough, fontSize: 12)),
-        Text('${(hasDiscount ? discount : price)!.toStringAsFixed(2)} ₺', style: const TextStyle(color: Color(0xFF71D7A2), fontSize: 19, fontWeight: FontWeight.w900)),
-        if (hasDiscount) const Text('İNDİRİMLİ', style: TextStyle(color: Color(0xFFFFC56D), fontSize: 10, fontWeight: FontWeight.bold)),
-      ])
-    ])));
-  }
-}
-
-class ScannerPage extends StatefulWidget {
-  const ScannerPage({super.key});
-  @override
-  State<ScannerPage> createState() => _ScannerPageState();
-}
-class _ScannerPageState extends State<ScannerPage> {
-  bool done = false;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Barkod okut')),
-    body: Stack(children: [
-      MobileScanner(onDetect: (capture) {
-        if (done) return;
-        final code = capture.barcodes.isNotEmpty ? capture.barcodes.first.rawValue : null;
-        if (code != null && code.isNotEmpty) { done = true; Navigator.pop(context, code); }
-      }),
-      Center(child: Container(width: 270, height: 170, decoration: BoxDecoration(border: Border.all(color: accent, width: 3), borderRadius: BorderRadius.circular(18)))),
-      const Positioned(bottom: 48, left: 20, right: 20, child: Text('Barkodu çerçevenin içine hizalayın', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, shadows: [Shadow(blurRadius: 8, color: Colors.black)]))),
-    ]),
-  );
-}
+Future<String?> scanBarcode(BuildContext context)=>Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const ScannerPage()));
+class ScannerPage extends StatefulWidget{const ScannerPage({super.key});@override State<ScannerPage> createState()=>_ScannerPageState();}
+class _ScannerPageState extends State<ScannerPage>{bool done=false;@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Barkod okut')),body:Stack(children:[MobileScanner(onDetect:(c){if(done)return;final code=c.barcodes.isNotEmpty?c.barcodes.first.rawValue:null;if(code!=null&&code.isNotEmpty){done=true;SystemSound.play(SystemSoundType.click);HapticFeedback.mediumImpact();Navigator.pop(context,code);}}),Center(child:Container(width:280,height:180,decoration:BoxDecoration(border:Border.all(color:accent,width:3),borderRadius:BorderRadius.circular(18)))),const Positioned(bottom:48,left:20,right:20,child:Text('Barkodu çerçevenin içine hizalayın',textAlign:TextAlign.center,style:TextStyle(fontSize:16,fontWeight:FontWeight.bold,shadows:[Shadow(blurRadius:8,color:Colors.black)])))]));}
 
 class ProductsPage extends StatelessWidget {
   const ProductsPage({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-    floatingActionButton: FloatingActionButton.extended(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductFormPage())), icon: const Icon(Icons.add), label: const Text('Ürün ekle')),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductFormPage())),
+      icon: const Icon(Icons.add), label: const Text('Ürün ekle')),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: db.collection('products').orderBy('name').snapshots(),
       builder: (context, snap) {
         if (snap.hasError) return Center(child: Text('Hata: ${snap.error}'));
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         if (snap.data!.docs.isEmpty) return const Center(child: Text('Henüz ürün eklenmemiş.'));
-        return ListView.builder(padding: const EdgeInsets.fromLTRB(12, 8, 12, 90), itemCount: snap.data!.docs.length, itemBuilder: (context, i) {
-          final doc = snap.data!.docs[i];
-          final d = doc.data();
-          return Card(child: ListTile(
-            leading: const CircleAvatar(backgroundColor: navy, child: Icon(Icons.inventory_2, color: accent)),
-            title: Text(d['name'] ?? ''),
-            subtitle: Text('${d['barcode'] ?? 'Barkodsuz'} • Stok: ${d['stock'] ?? 0}'),
-            trailing: Text('${((d['price'] as num?) ?? 0).toStringAsFixed(2)} ₺', style: const TextStyle(fontWeight: FontWeight.bold)),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductFormPage(id: doc.id, initial: d))),
-          ));
-        });
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
+          itemCount: snap.data!.docs.length,
+          itemBuilder: (context, i) {
+            final doc = snap.data!.docs[i];
+            final data = doc.data();
+            return Card(child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.inventory_2, color: accent)),
+              title: Text(data['name'] ?? ''),
+              subtitle: Text('${data['barcode'] ?? 'Barkodsuz'} • Stok: ${data['stock'] ?? 0}'),
+              trailing: Text('${((data['price'] as num?) ?? 0).toStringAsFixed(2)} ₺'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductFormPage(id: doc.id, initial: data))),
+            ));
+          },
+        );
       },
     ),
   );
 }
-
-class ProductFormPage extends StatefulWidget {
-  final String? id; final Map<String, dynamic>? initial;
-  const ProductFormPage({super.key, this.id, this.initial});
-  @override
-  State<ProductFormPage> createState() => _ProductFormPageState();
-}
-class _ProductFormPageState extends State<ProductFormPage> {
-  final name = TextEditingController(), barcode = TextEditingController(), category = TextEditingController(), price = TextEditingController(), discount = TextEditingController(), stock = TextEditingController(), description = TextEditingController();
-  XFile? picked;
-  bool busy = false;
-  @override
-  void initState() {
-    super.initState();
-    final d = widget.initial;
-    if (d != null) {
-      name.text = d['name'] ?? ''; barcode.text = d['barcode'] ?? ''; category.text = d['category'] ?? '';
-      price.text = '${d['price'] ?? ''}'; discount.text = '${d['discountPrice'] ?? ''}';
-      stock.text = '${d['stock'] ?? 0}'; description.text = d['description'] ?? '';
-    }
-  }
-  Future<void> chooseImage() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1400);
-    if (x != null) setState(() => picked = x);
-  }
-  List<String> tokens(String n, String b) {
-    final values = <String>{n.toLowerCase().trim(), b.trim()};
-    for (final word in n.toLowerCase().split(RegExp(r'\s+'))) { if (word.length >= 2) values.add(word); }
-    return values.where((e) => e.isNotEmpty).toList();
-  }
-  Future<void> save() async {
-    final p = double.tryParse(price.text.replaceAll(',', '.'));
-    final s = int.tryParse(stock.text) ?? 0;
-    final dp = double.tryParse(discount.text.replaceAll(',', '.'));
-    if (name.text.trim().isEmpty || p == null || p < 0) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ürün adı ve geçerli satış fiyatı zorunludur.'))); return; }
-    setState(() => busy = true);
-    try {
-      String imageUrl = widget.initial?['imageUrl'] ?? '';
-      if (picked != null) {
-        final ref = storage.ref('product_images/${DateTime.now().millisecondsSinceEpoch}_${picked!.name}');
-        await ref.putFile(File(picked!.path));
-        imageUrl = await ref.getDownloadURL();
-      }
-      final b = barcode.text.trim(), n = name.text.trim();
-      final data = {
-        'name': n, 'barcode': b, 'category': category.text.trim(), 'price': p,
-        'discountPrice': dp, 'stock': s, 'description': description.text.trim(),
-        'imageUrl': imageUrl, 'searchTokens': tokens(n, b),
-        'updatedAt': FieldValue.serverTimestamp(), 'updatedBy': auth.currentUser!.uid,
-      };
-      if (widget.id == null) {
-        data['createdAt'] = FieldValue.serverTimestamp();
-        await db.collection('products').add(data);
-      } else {
-        await db.collection('products').doc(widget.id).update(data);
-      }
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kaydedilemedi: $e')));
-    } finally { if (mounted) setState(() => busy = false); }
-  }
-  Future<void> delete() async {
-    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Ürün silinsin mi?'), content: const Text('Bu işlem geri alınamaz.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sil'))]));
-    if (ok == true) { await db.collection('products').doc(widget.id).delete(); if (mounted) Navigator.pop(context); }
-  }
-  Widget field(TextEditingController c, String label, {TextInputType type = TextInputType.text}) => Padding(padding: const EdgeInsets.only(bottom: 12), child: TextField(controller: c, keyboardType: type, decoration: InputDecoration(labelText: label)));
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.id == null ? 'Yeni ürün' : 'Ürünü düzenle'), actions: [if (widget.id != null) IconButton(onPressed: delete, icon: const Icon(Icons.delete_outline, color: Colors.redAccent))]),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      GestureDetector(onTap: chooseImage, child: Container(height: 150, decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18)), child: picked != null ? ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.file(File(picked!.path), fit: BoxFit.cover)) : widget.initial?['imageUrl'] != null && widget.initial?['imageUrl'] != '' ? ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.network(widget.initial!['imageUrl'], fit: BoxFit.cover)) : const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add_a_photo_outlined, size: 36, color: accent), SizedBox(height: 8), Text('Ürün fotoğrafı ekle')]))),
-      const SizedBox(height: 18),
-      field(name, 'Ürün adı *'), field(barcode, 'Barkod'), field(category, 'Kategori'),
-      Row(children: [Expanded(child: field(price, 'Satış fiyatı (₺) *', type: const TextInputType.numberWithOptions(decimal: true))), const SizedBox(width: 10), Expanded(child: field(discount, 'İndirimli fiyat (₺)', type: const TextInputType.numberWithOptions(decimal: true)))]),
-      field(stock, 'Stok miktarı', type: TextInputType.number), field(description, 'Açıklama / not'),
-      const SizedBox(height: 8),
-      FilledButton(onPressed: busy ? null : save, style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)), child: busy ? const CircularProgressIndicator() : const Text('KAYDET')),
-    ]),
-  );
-}
+class ProductFormPage extends StatefulWidget{final String? id;final Map<String,dynamic>? initial;const ProductFormPage({super.key,this.id,this.initial});@override State<ProductFormPage> createState()=>_ProductFormPageState();}
+class _ProductFormPageState extends State<ProductFormPage>{final name=TextEditingController(),barcode=TextEditingController(),category=TextEditingController(),price=TextEditingController(),costPrice=TextEditingController(),discount=TextEditingController(),stock=TextEditingController(),description=TextEditingController();bool busy=false;@override void initState(){super.initState();final d=widget.initial;if(d!=null){name.text=d['name']??'';barcode.text=d['barcode']??'';category.text=d['category']??'';price.text='${d['price']??''}';costPrice.text='${d['costPrice']??''}';discount.text='${d['discountPrice']??''}';stock.text='${d['stock']??0}';description.text=d['description']??'';}}
+List<String> tokens(String n,String b){final v=<String>{n.toLowerCase().trim(),b.trim()};for(final w in n.toLowerCase().split(RegExp(r'\s+'))){if(w.length>=2)v.add(w);}return v.where((e)=>e.isNotEmpty).toList();}
+Future<void> save()async{final p=double.tryParse(price.text.replaceAll(',','.'));final q=int.tryParse(stock.text)??0;final dp=double.tryParse(discount.text.replaceAll(',','.'));if(name.text.trim().isEmpty||p==null||p<0){showMsg(context,'Ürün adı ve geçerli satış fiyatı zorunludur.');return;}setState(()=>busy=true);try{final n=name.text.trim(),b=barcode.text.trim();final data=<String,dynamic>{'name':n,'barcode':b,'category':category.text.trim(),'price':p,'costPrice':double.tryParse(costPrice.text.replaceAll(',','.'))??0,'discountPrice':dp,'stock':q,'description':description.text.trim(),'searchTokens':tokens(n,b),'updatedAt':FieldValue.serverTimestamp(),'updatedBy':auth.currentUser!.uid};if(widget.id==null){data['createdAt']=FieldValue.serverTimestamp();await db.collection('products').add(data);}else{await db.collection('products').doc(widget.id).update(data);}if(mounted)Navigator.pop(context);}catch(e){showMsg(context,'Kaydedilemedi: $e');}finally{if(mounted)setState(()=>busy=false);}}
+Future<void> delete()async{final ok=await confirm(context,'Ürün silinsin mi?','Bu işlem geri alınamaz.');if(ok){await db.collection('products').doc(widget.id).delete();if(mounted)Navigator.pop(context);}}
+Widget field(TextEditingController c,String l,{TextInputType type=TextInputType.text})=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(controller:c,keyboardType:type,decoration:InputDecoration(labelText:l)));
+@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.id==null?'Yeni ürün':'Ürünü düzenle'),actions:[if(widget.id!=null)IconButton(onPressed:delete,icon:const Icon(Icons.delete_outline,color:Colors.redAccent))]),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:74,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:const Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.inventory_2_outlined,color:accent),SizedBox(width:10),Text('Fotoğrafsız ürün kartı') ])),const SizedBox(height:18),field(name,'Ürün adı *'),field(barcode,'Barkod'),field(category,'Kategori'),Row(children:[Expanded(child:field(price,'Satış fiyatı (₺) *',type:const TextInputType.numberWithOptions(decimal:true))),const SizedBox(width:10),Expanded(child:field(costPrice,'Alış fiyatı (₺)',type:const TextInputType.numberWithOptions(decimal:true)))]),field(discount,'İndirimli fiyat (₺)',type:const TextInputType.numberWithOptions(decimal:true)),field(stock,'Stok miktarı',type:TextInputType.number),field(description,'Açıklama / not'),const SizedBox(height:8),FilledButton(onPressed:busy?null:save,child:busy?const CircularProgressIndicator():const Text('KAYDET'))]));}
 
 class StockPage extends StatelessWidget {
   const StockPage({super.key});
@@ -380,25 +135,27 @@ class StockPage extends StatelessWidget {
   Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
     stream: db.collection('products').orderBy('name').snapshots(),
     builder: (context, snap) {
+      if (snap.hasError) return Center(child: Text('${snap.error}'));
       if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-      return ListView(padding: const EdgeInsets.all(12), children: snap.data!.docs.map((doc) {
-        final d = doc.data();
-        return Card(child: ListTile(
-          title: Text(d['name'] ?? ''),
-          subtitle: Text('Mevcut stok: ${d['stock'] ?? 0}'),
-          trailing: IconButton(icon: const Icon(Icons.add_box_outlined, color: accent), onPressed: () => showDialog(context: context, builder: (_) => StockDialog(id: doc.id, name: d['name'] ?? '', current: (d['stock'] as num?)?.toInt() ?? 0))),
-        ));
-      }).toList());
+      return ListView(
+        padding: const EdgeInsets.all(12),
+        children: snap.data!.docs.map((doc) {
+          final data = doc.data();
+          return Card(child: ListTile(
+            title: Text(data['name'] ?? ''),
+            subtitle: Text('Mevcut stok: ${data['stock'] ?? 0}'),
+            trailing: IconButton(
+              icon: const Icon(Icons.add_box_outlined, color: accent),
+              onPressed: () => showDialog(context: context, builder: (_) => StockDialog(
+                id: doc.id, name: data['name'] ?? '', current: (data['stock'] as num?)?.toInt() ?? 0)),
+            ),
+          ));
+        }).toList(),
+      );
     },
   );
 }
-
-class StockDialog extends StatefulWidget {
-  final String id, name; final int current;
-  const StockDialog({super.key, required this.id, required this.name, required this.current});
-  @override
-  State<StockDialog> createState() => _StockDialogState();
-}
+class StockDialog extends StatefulWidget{final String id,name;final int current;const StockDialog({super.key,required this.id,required this.name,required this.current});@override State<StockDialog> createState()=>_StockDialogState();}
 class _StockDialogState extends State<StockDialog> {
   final qty = TextEditingController();
   bool add = true;
@@ -408,7 +165,9 @@ class _StockDialogState extends State<StockDialog> {
     content: Column(mainAxisSize: MainAxisSize.min, children: [
       Text('Mevcut stok: ${widget.current}'),
       const SizedBox(height: 12),
-      SegmentedButton<bool>(segments: const [ButtonSegment(value: true, label: Text('Stok ekle'), icon: Icon(Icons.add)), ButtonSegment(value: false, label: Text('Stok düş'), icon: Icon(Icons.remove))], selected: {add}, onSelectionChanged: (v) => setState(() => add = v.first)),
+      SegmentedButton<bool>(
+        segments: const [ButtonSegment(value: true, label: Text('Stok ekle')), ButtonSegment(value: false, label: Text('Stok düş'))],
+        selected: {add}, onSelectionChanged: (v) => setState(() => add = v.first)),
       const SizedBox(height: 12),
       TextField(controller: qty, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Miktar')),
     ]),
@@ -417,107 +176,251 @@ class _StockDialogState extends State<StockDialog> {
       FilledButton(onPressed: () async {
         final n = int.tryParse(qty.text);
         if (n == null || n <= 0) return;
-        final next = add ? widget.current + n : widget.current - n;
-        if (next < 0) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stok sıfırın altına düşemez.'))); return; }
-        await db.collection('products').doc(widget.id).update({'stock': next, 'updatedAt': FieldValue.serverTimestamp()});
-        await db.collection('stock_movements').add({'productId': widget.id, 'productName': widget.name, 'quantity': n, 'type': add ? 'in' : 'out', 'createdAt': FieldValue.serverTimestamp(), 'userId': auth.currentUser!.uid});
-        if (context.mounted) Navigator.pop(context);
+        try {
+          await db.runTransaction((t) async {
+            final ref = db.collection('products').doc(widget.id);
+            final snap = await t.get(ref);
+            final cur = (snap.data()?['stock'] as num?)?.toInt() ?? 0;
+            final next = add ? cur + n : cur - n;
+            if (next < 0) throw Exception('Stok sıfırın altına düşemez.');
+            t.update(ref, {'stock': next, 'updatedAt': FieldValue.serverTimestamp()});
+            final movement = db.collection('stock_movements').doc();
+            t.set(movement, {'productId': widget.id, 'productName': widget.name, 'quantity': n, 'type': add ? 'in' : 'out', 'createdAt': FieldValue.serverTimestamp(), 'userId': auth.currentUser!.uid});
+          });
+          if (context.mounted) Navigator.pop(context);
+        } catch (e) { showMsg(context, 'Stok işlemi yapılamadı: $e'); }
       }, child: const Text('Uygula')),
     ],
   );
 }
+class SalesPage extends StatefulWidget{const SalesPage({super.key});@override State<SalesPage> createState()=>_SalesPageState();}
+class _SalesPageState extends State<SalesPage>{final search=TextEditingController();final Map<String,CartLine> cart={};String term='';String payment='Nakit';String? customerId;String? customerName;bool busy=false;double get total=>cart.values.fold(0,(a,b)=>a+b.price*b.qty);
+void addProduct(QueryDocumentSnapshot<Map<String,dynamic>> doc){final d=doc.data();setState((){if(cart.containsKey(doc.id)){cart[doc.id]!.qty++;}else{cart[doc.id]=CartLine(id:doc.id,name:d['name']??'',barcode:d['barcode']??'',price:((d['discountPrice'] as num?)?.toDouble()??0)>0&&((d['discountPrice'] as num).toDouble())<((d['price'] as num?)?.toDouble()??0)?(d['discountPrice'] as num).toDouble():(d['price'] as num?)?.toDouble()??0,stock:(d['stock'] as num?)?.toInt()??0,costPrice:(d['costPrice'] as num?)?.toDouble()??0,qty:1);}});SystemSound.play(SystemSoundType.click);HapticFeedback.mediumImpact();}
+Future<void> checkout()async{if(cart.isEmpty||busy)return;if(payment=='Veresiye'&&customerId==null){showMsg(context,'Veresiye satış için müşteri seçin.');return;}for(final l in cart.values){if(l.qty>l.stock){showMsg(context,'${l.name} için yeterli stok yok. Mevcut: ${l.stock}');return;}}setState(()=>busy=true);try{final saleRef=db.collection('sales').doc();final lines=cart.values.map((l)=>{'productId':l.id,'name':l.name,'barcode':l.barcode,'price':l.price,'costPrice':l.costPrice,'quantity':l.qty,'lineTotal':l.price*l.qty,'lineProfit':(l.price-l.costPrice)*l.qty}).toList();await db.runTransaction((t)async{final productSnaps=<String,DocumentSnapshot<Map<String,dynamic>>>{};for(final l in cart.values){final ref=db.collection('products').doc(l.id);productSnaps[l.id]=await t.get(ref);}DocumentSnapshot<Map<String,dynamic>>? customerSnap;DocumentReference<Map<String,dynamic>>? customerRef;if(payment=='Veresiye'){final cr=db.collection('customers').doc(customerId!);customerRef=cr;customerSnap=await t.get(cr);if(!customerSnap.exists)throw Exception('Müşteri kaydı bulunamadı.');}for(final l in cart.values){final snap=productSnaps[l.id]!;final current=(snap.data()?['stock'] as num?)?.toInt()??0;if(current<l.qty)throw Exception('${l.name} stokta yeterli değil.');}for(final l in cart.values){final snap=productSnaps[l.id]!;final current=(snap.data()?['stock'] as num?)?.toInt()??0;t.update(snap.reference,{'stock':current-l.qty,'updatedAt':FieldValue.serverTimestamp()});final movement=db.collection('stock_movements').doc();t.set(movement,{'productId':l.id,'productName':l.name,'quantity':l.qty,'type':'sale','createdAt':FieldValue.serverTimestamp(),'userId':auth.currentUser!.uid,'saleId':saleRef.id});}t.set(saleRef,{'items':lines,'total':total,'paymentType':payment,'customerId':payment=='Veresiye'?customerId:null,'customerName':payment=='Veresiye'?customerName:null,'createdAt':FieldValue.serverTimestamp(),'userId':auth.currentUser!.uid,'userEmail':auth.currentUser!.email});if(payment=='Veresiye'){final balance=(customerSnap!.data()?['balance'] as num?)?.toDouble()??0;t.update(customerRef!,{'balance':balance+total,'updatedAt':FieldValue.serverTimestamp()});final tr=db.collection('customer_transactions').doc();t.set(tr,{'customerId':customerId,'customerName':customerName,'type':'sale','amount':total,'saleId':saleRef.id,'items':lines,'description':'Veresiye satış','createdAt':FieldValue.serverTimestamp(),'userId':auth.currentUser!.uid});}});if(mounted){setState(() { cart.clear(); customerId=null; customerName=null; term=''; search.clear(); });showMsg(context,'Satış tamamlandı.');}}catch(e){showMsg(context,'Satış tamamlanamadı: $e');}finally{if(mounted)setState(()=>busy=false);}}
+Future<void> chooseCustomer()async{final c=await showModalBottomSheet<Map<String,String>>(context:context,isScrollControlled:true,builder:(_)=>const CustomerPicker());if(c!=null)setState(() { customerId=c['id']; customerName=c['name']; });}
+@override Widget build(BuildContext context)=>Column(children:[Padding(padding:const EdgeInsets.fromLTRB(12,12,12,6),child:Row(children:[Expanded(child:TextField(controller:search,onChanged:(v)=>setState(()=>term=v.trim().toLowerCase()),decoration:const InputDecoration(hintText:'Ürün adı veya barkod',prefixIcon:Icon(Icons.search)))),const SizedBox(width:8),IconButton.filled(onPressed:()async{final c=await scanBarcode(context);if(c!=null&&mounted){final found=await db.collection('products').where('barcode',isEqualTo:c).limit(1).get();if(found.docs.isNotEmpty){addProduct(found.docs.first);search.clear();setState(()=>term='');}else{search.text=c;setState(()=>term=c.toLowerCase());showMsg(context,'Bu barkodla kayıtlı ürün bulunamadı.');}}},icon:const Icon(Icons.qr_code_scanner))])),if(term.isNotEmpty)SizedBox(height:150,child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('products').snapshots(),builder:(c,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());final docs=s.data!.docs.where((d){final x=d.data();return (x['name']??'').toString().toLowerCase().contains(term)||(x['barcode']??'').toString().contains(term);}).toList();return ListView(children:docs.map((d)=>ListTile(title:Text(d.data()['name']??''),subtitle:Text('Stok ${d.data()['stock']??0}'),trailing:Text('${d.data()['price']??0} ₺'),onTap:(){addProduct(d);search.clear();setState(()=>term='');})).toList());})),Expanded(child:cart.isEmpty?const Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.shopping_cart_outlined,size:58,color:muted),SizedBox(height:8),Text('Satış için barkod okutun veya ürün arayın',style:TextStyle(color:muted))])):ListView(padding:const EdgeInsets.symmetric(horizontal:12),children:cart.values.map((l)=>Card(child:ListTile(title:Text(l.name),subtitle:Text('${l.price.toStringAsFixed(2)} ₺ × ${l.qty}'),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>setState(()=>l.qty=max(1,l.qty-1)),icon:const Icon(Icons.remove_circle_outline)),Text('${l.qty}'),IconButton(onPressed:()=>setState(()=>l.qty++),icon:const Icon(Icons.add_circle_outline)),IconButton(onPressed:()=>setState(()=>cart.remove(l.id)),icon:const Icon(Icons.delete_outline,color:Colors.redAccent))])))).toList())),Container(padding:const EdgeInsets.fromLTRB(14,10,14,14),decoration:const BoxDecoration(color:panel,borderRadius:BorderRadius.vertical(top:Radius.circular(20))),child:Column(children:[Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('TOPLAM',style:TextStyle(color:muted,fontWeight:FontWeight.bold)),Text('${total.toStringAsFixed(2)} ₺',style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:Color(0xFF71D7A2)))]),const SizedBox(height:8),if(payment=='Veresiye')Row(children:[Expanded(child:Text(customerName??'Müşteri seçilmedi',maxLines:1,overflow:TextOverflow.ellipsis)),TextButton(onPressed:chooseCustomer,child:const Text('Müşteri seç'))]),Row(children:['Nakit','Kart','Veresiye'].map((p)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:ChoiceChip(label:Center(child:Text(p)),selected:payment==p,onSelected:(_)=>setState(()=>payment=p),showCheckmark:false)))).toList()),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||cart.isEmpty?null:checkout,icon:busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.check_circle_outline),label:Text(busy?'İşleniyor...':'SATIŞI TAMAMLA'),style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:15))))]))]);}
+class CartLine{final String id,name,barcode;final double price,costPrice;final int stock;int qty;CartLine({required this.id,required this.name,required this.barcode,required this.price,required this.costPrice,required this.stock,required this.qty});}
+
+class CustomerPicker extends StatelessWidget{const CustomerPicker({super.key});@override Widget build(BuildContext context)=>SafeArea(child: SizedBox(height:MediaQuery.of(context).size.height*.72,child:Column(children:[const Padding(padding:EdgeInsets.all(16),child:Text('Veresiye müşterisi seç',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('customers').orderBy('name').snapshots(),builder:(c,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());return ListView(children:s.data!.docs.map((d){final x=d.data();return ListTile(title:Text(x['name']??''),subtitle:Text(x['phone']??''),trailing:Text('${((x['balance'] as num?)??0).toStringAsFixed(2)} ₺'),onTap:()=>Navigator.pop(context,<String,String>{'id':d.id,'name':(x['name']??'').toString()}));}).toList());}))])));}
+
+class CustomersPage extends StatelessWidget {
+  const CustomersPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFormPage())),
+      icon: const Icon(Icons.person_add), label: const Text('Cari ekle')),
+    body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: db.collection('customers').orderBy('name').snapshots(),
+      builder: (context, snap) {
+        if (snap.hasError) return Center(child: Text('Hata: ${snap.error}'));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (snap.data!.docs.isEmpty) return const Center(child: Text('Henüz cari hesap yok.'));
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
+          children: snap.data!.docs.map((doc) {
+            final data = doc.data();
+            final balance = (data['balance'] as num?)?.toDouble() ?? 0;
+            return Card(child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+              title: Text(data['name'] ?? ''),
+              subtitle: Text(data['phone'] ?? ''),
+              trailing: Text('${balance.toStringAsFixed(2)} ₺', style: TextStyle(fontWeight: FontWeight.bold, color: balance > 0 ? Colors.orangeAccent : Colors.greenAccent)),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerDetailPage(id: doc.id, data: data))),
+            ));
+          }).toList(),
+        );
+      },
+    ),
+  );
+}
+class CustomerFormPage extends StatefulWidget{const CustomerFormPage({super.key});@override State<CustomerFormPage> createState()=>_CustomerFormPageState();}
+class _CustomerFormPageState extends State<CustomerFormPage> {
+  final name = TextEditingController();
+  final phone = TextEditingController();
+  final note = TextEditingController();
+  bool busy = false;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Yeni cari hesap')),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      TextField(controller: name, decoration: const InputDecoration(labelText: 'Müşteri adı *')),
+      const SizedBox(height: 12),
+      TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
+      const SizedBox(height: 12),
+      TextField(controller: note, decoration: const InputDecoration(labelText: 'Not')),
+      const SizedBox(height: 20),
+      FilledButton(onPressed: busy ? null : () async {
+        if (name.text.trim().isEmpty) { showMsg(context, 'Müşteri adı zorunludur.'); return; }
+        setState(() => busy = true);
+        try {
+          await db.collection('customers').add({'name': name.text.trim(), 'phone': phone.text.trim(), 'note': note.text.trim(), 'balance': 0.0, 'createdAt': FieldValue.serverTimestamp(), 'createdBy': auth.currentUser!.uid});
+          if (context.mounted) Navigator.pop(context);
+        } catch (e) { showMsg(context, 'Cari oluşturulamadı: $e'); }
+        finally { if (mounted) setState(() => busy = false); }
+      }, child: const Text('CARİYİ KAYDET')),
+    ]),
+  );
+}
+class CustomerDetailPage extends StatelessWidget{final String id;final Map<String,dynamic> data;const CustomerDetailPage({super.key,required this.id,required this.data});@override Widget build(BuildContext context){final bal=(data['balance'] as num?)?.toDouble()??0;return Scaffold(appBar:AppBar(title:Text(data['name']??'Cari hesap'),actions:[IconButton(tooltip:'Hesap ekstresi PDF paylaş',onPressed:()=>exportCustomerPdf(id,data),icon:const Icon(Icons.picture_as_pdf))]),body:Column(children:[Container(width:double.infinity,margin:const EdgeInsets.all(12),padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(18)),child:Column(children:[Text(data['name']??'',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),Text(data['phone']??'',style:const TextStyle(color:muted)),const SizedBox(height:8),const Text('GÜNCEL BORÇ',style:TextStyle(color:muted)),Text('${bal.toStringAsFixed(2)} ₺',style:TextStyle(fontSize:30,fontWeight:FontWeight.w900,color:bal>0?Colors.orangeAccent:Colors.greenAccent)),const SizedBox(height:10),FilledButton.icon(onPressed:()=>showPaymentDialog(context,id,data['name']??''),icon:const Icon(Icons.payments),label:const Text('ÖDEME AL'))])),const Padding(padding:EdgeInsets.all(12),child:Align(alignment:Alignment.centerLeft,child:Text('Hesap hareketleri',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)))),Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('customer_transactions').where('customerId',isEqualTo:id).snapshots(),builder:(c,s){if(s.hasError)return Center(child:Text('Hareketler yüklenemedi: ${s.error}'));if(!s.hasData)return const Center(child:CircularProgressIndicator());if(s.data!.docs.isEmpty)return const Center(child:Text('Hareket bulunmuyor.'));final movements=[...s.data!.docs]..sort((a,b){final at=a.data()['createdAt'];final bt=b.data()['createdAt'];if(at is Timestamp&&bt is Timestamp)return bt.compareTo(at);return 0;});return ListView(children:movements.map((d){final x=d.data(),isPayment=x['type']=='payment';final amount=(x['amount'] as num?)?.toDouble()??0;return ListTile(leading:Icon(isPayment?Icons.call_received:Icons.shopping_bag_outlined,color:isPayment?Colors.greenAccent:Colors.orangeAccent),title:Text(isPayment?'Ödeme alındı':'Veresiye satış'),subtitle:Text('${dateText(x['createdAt'])} • ${x['description']??''}'),trailing:Text('${isPayment?'-':'+'}${amount.toStringAsFixed(2)} ₺',style:TextStyle(color:isPayment?Colors.greenAccent:Colors.orangeAccent,fontWeight:FontWeight.bold)));}).toList());}))]));}}
+Future<void> showPaymentDialog(BuildContext context,String id,String name)async{final c=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text('$name • Ödeme al'),content:TextField(controller:c,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Alınan tutar (₺)')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('İptal')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Kaydet'))]));if(ok!=true)return;final amount=double.tryParse(c.text.replaceAll(',','.'));if(amount==null||amount<=0){showMsg(context,'Geçerli ödeme tutarı girin.');return;}try{await db.runTransaction((t)async{final ref=db.collection('customers').doc(id);final snap=await t.get(ref);final old=(snap.data()?['balance'] as num?)?.toDouble()??0;if(amount>old)throw Exception('Ödeme mevcut borçtan fazla olamaz.');t.update(ref,{'balance':old-amount,'updatedAt':FieldValue.serverTimestamp()});final tr=db.collection('customer_transactions').doc();t.set(tr,{'customerId':id,'customerName':name,'type':'payment','amount':amount,'description':'Cari ödeme','createdAt':FieldValue.serverTimestamp(),'userId':auth.currentUser!.uid});});showMsg(context,'Ödeme kaydedildi.');}catch(e){showMsg(context,'Ödeme kaydedilemedi: $e');}}
+
+class ReportsPage extends StatefulWidget {
+  const ReportsPage({super.key});
+  @override
+  State<ReportsPage> createState() => _ReportsPageState();
+}
+
+class _ReportsPageState extends State<ReportsPage> {
+  String period = 'Bugün';
+  DateTime get start {
+    final n = DateTime.now();
+    if (period == 'Bugün') return DateTime(n.year, n.month, n.day);
+    if (period == 'Bu hafta') return DateTime(n.year, n.month, n.day).subtract(Duration(days: n.weekday - 1));
+    if (period == 'Bu ay') return DateTime(n.year, n.month, 1);
+    return DateTime(2000);
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: db.collection('sales').orderBy('createdAt', descending: true).limit(1500).snapshots(),
+    builder: (context, snap) {
+      if (snap.hasError) return Center(child: Text('Rapor hatası: ${snap.error}'));
+      if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+      final sales = snap.data!.docs.where((doc) {
+        final created = doc.data()['createdAt'];
+        return created is Timestamp && !created.toDate().isBefore(start);
+      }).toList();
+      double revenue = 0, cash = 0, card = 0, credit = 0, profit = 0;
+      final Map<String, int> units = {};
+      for (final doc in sales) {
+        final data = doc.data();
+        final amount = (data['total'] as num?)?.toDouble() ?? 0;
+        revenue += amount;
+        if (data['paymentType'] == 'Nakit') cash += amount;
+        if (data['paymentType'] == 'Kart') card += amount;
+        if (data['paymentType'] == 'Veresiye') credit += amount;
+        for (final item in (data['items'] as List? ?? [])) {
+          if (item is Map) {
+            final name = (item['name'] ?? 'Ürün').toString();
+            final quantity = (item['quantity'] as num?)?.toInt() ?? 0;
+            units[name] = (units[name] ?? 0) + quantity;
+            profit += (item['lineProfit'] as num?)?.toDouble() ?? 0;
+          }
+        }
+      }
+      final top = units.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+      return ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          const Text('RAPORLAMA MERKEZİ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: period,
+            decoration: const InputDecoration(labelText: 'Rapor dönemi'),
+            items: ['Bugün', 'Bu hafta', 'Bu ay', 'Tüm zamanlar'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
+            onChanged: (v) => setState(() => period = v ?? 'Bugün'),
+          ),
+          const SizedBox(height: 12),
+          GridView.count(
+            crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            childAspectRatio: 1.65, crossAxisSpacing: 8, mainAxisSpacing: 8,
+            children: [
+              MetricCard('Toplam ciro', revenue, '₺', Icons.trending_up),
+              MetricCard('Satış adedi', sales.length.toDouble(), ' adet', Icons.receipt_long),
+              MetricCard('Nakit', cash, '₺', Icons.payments),
+              MetricCard('Kart', card, '₺', Icons.credit_card),
+              MetricCard('Veresiye', credit, '₺', Icons.account_balance_wallet),
+              MetricCard('Brüt kâr', profit, '₺', Icons.insights),
+            ],
+          ),
+          const SizedBox(height: 18),
+          sectionTitle('En çok satılan ürünler'),
+          if (top.isEmpty) const Text('Bu dönemde satış bulunmuyor.', style: TextStyle(color: muted)),
+          ...top.take(10).map((e) => ListTile(dense: true, title: Text(e.key), trailing: Text('${e.value} adet', style: const TextStyle(fontWeight: FontWeight.bold)))),
+          const SizedBox(height: 12),
+          sectionTitle('Stok durumu'),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: db.collection('products').snapshots(),
+            builder: (context, products) {
+              if (!products.hasData) return const LinearProgressIndicator();
+              final docs = products.data!.docs;
+              final low = docs.where((d) => ((d.data()['stock'] as num?)?.toInt() ?? 0) <= 5).toList();
+              final total = docs.fold<int>(0, (sum, d) => sum + ((d.data()['stock'] as num?)?.toInt() ?? 0));
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Toplam ürün: ${docs.length} • Toplam stok: $total adet'),
+                Text('Kritik stok (5 veya altı): ${low.length} ürün', style: TextStyle(color: low.isEmpty ? Colors.greenAccent : Colors.orangeAccent)),
+                ...low.take(8).map((d) => ListTile(dense: true, title: Text(d.data()['name'] ?? ''), trailing: Text('${d.data()['stock'] ?? 0} adet', style: const TextStyle(color: Colors.orangeAccent)))),
+              ]);
+            },
+          ),
+          const SizedBox(height: 14),
+          sectionTitle('Cari borçları'),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: db.collection('customers').orderBy('balance', descending: true).limit(100).snapshots(),
+            builder: (context, customers) {
+              if (!customers.hasData) return const LinearProgressIndicator();
+              final debt = customers.data!.docs.where((d) => ((d.data()['balance'] as num?)?.toDouble() ?? 0) > 0).toList();
+              final sum = debt.fold<double>(0, (a, d) => a + ((d.data()['balance'] as num?)?.toDouble() ?? 0));
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Toplam açık cari borç: ${sum.toStringAsFixed(2)} ₺', style: const TextStyle(fontWeight: FontWeight.bold)),
+                ...debt.take(8).map((d) => ListTile(dense: true, title: Text(d.data()['name'] ?? ''), trailing: Text('${((d.data()['balance'] as num?) ?? 0).toStringAsFixed(2)} ₺'))),
+              ]);
+            },
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: () => exportReportPdf(period, sales, revenue, cash, card, credit, profit, top),
+            icon: const Icon(Icons.picture_as_pdf), label: const Text('BU RAPORU PDF OLARAK PAYLAŞ'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class MetricCard extends StatelessWidget{final String label,suffix;final double value;final IconData icon;const MetricCard(this.label,this.value,this.suffix,this.icon,{super.key});@override Widget build(BuildContext context)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Icon(icon,color:accent),Text(label,style:const TextStyle(color:muted,fontSize:12)),Text('${value.toStringAsFixed(2)}$suffix',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900))])));}
+Widget sectionTitle(String s)=>Padding(padding:const EdgeInsets.only(bottom:6),child:Text(s,style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)));
+
+String latin(String s)=>s.replaceAll('ç','c').replaceAll('Ç','C').replaceAll('ğ','g').replaceAll('Ğ','G').replaceAll('ı','i').replaceAll('İ','I').replaceAll('ö','o').replaceAll('Ö','O').replaceAll('ş','s').replaceAll('Ş','S').replaceAll('ü','u').replaceAll('Ü','U');
+Future<void> sharePdf(String filename,pw.Document pdf)async{final bytes=await pdf.save();await Share.shareXFiles([XFile.fromData(bytes,mimeType:'application/pdf',name:filename)],text:'APM Züccaciye raporu');}
+Future<void> exportReportPdf(String period,List<QueryDocumentSnapshot<Map<String,dynamic>>> sales,double revenue,double cash,double card,double credit,double profit,List<MapEntry<String,int>> top)async{final pdf=pw.Document();pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(c)=>[pw.Header(level:0,child:pw.Text('APM ZUCCACIYE - $period RAPORU')),pw.Paragraph(text:'Rapor tarihi: ${DateTime.now().toString().substring(0,16)}'),pw.Table.fromTextArray(data:[['Gosterge','Tutar'],['Toplam ciro','${revenue.toStringAsFixed(2)} TL'],['Satis adedi','${sales.length}'],['Nakit','${cash.toStringAsFixed(2)} TL'],['Kart','${card.toStringAsFixed(2)} TL'],['Veresiye','${credit.toStringAsFixed(2)} TL'],['Brut kar','${profit.toStringAsFixed(2)} TL']]),pw.SizedBox(height:18),pw.Text('En cok satilan urunler',style:pw.TextStyle(fontSize:15,fontWeight:pw.FontWeight.bold)),pw.Table.fromTextArray(data:[['Urun','Adet'],...top.take(30).map((e)=>[latin(e.key),'${e.value}'])]),pw.SizedBox(height:16),pw.Text('Bu rapor APM Zuccaciye mobil uygulamasindan olusturulmustur.') ]));await sharePdf('APM_Rapor_${DateTime.now().millisecondsSinceEpoch}.pdf',pdf);}
+Future<void> exportCustomerPdf(String id,Map<String,dynamic> customer)async{final snap=await db.collection('customer_transactions').where('customerId',isEqualTo:id).get();final pdf=pw.Document();final rows=<List<String>>[['Tarih','Islem','Aciklama','Tutar']];final transactions=[...snap.docs]..sort((a,b){final at=a.data()['createdAt'];final bt=b.data()['createdAt'];if(at is Timestamp&&bt is Timestamp)return at.compareTo(bt);return 0;});for(final d in transactions){final x=d.data(),payment=x['type']=='payment';final itemText=payment?'':((x['items'] as List? ??[]).map((it)=>'${it['name']} x${it['quantity']}').join(', '));rows.add([dateText(x['createdAt']),payment?'Odeme':'Veresiye satis',latin(itemText.isEmpty?(x['description']??'').toString():itemText),'${payment?'-':'+'}${((x['amount'] as num?)??0).toStringAsFixed(2)} TL']);}final balance=(customer['balance'] as num?)?.toDouble()??0;pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(c)=>[pw.Header(level:0,child:pw.Text('CARI HESAP EKSTRESI')),pw.Text('Musteri: ${latin(customer['name']??'')}'),pw.Text('Telefon: ${customer['phone']??'-'}'),pw.SizedBox(height:8),pw.Text('Guncel borc: ${balance.toStringAsFixed(2)} TL',style:pw.TextStyle(fontSize:16,fontWeight:pw.FontWeight.bold)),pw.SizedBox(height:16),pw.Table.fromTextArray(data:rows),pw.SizedBox(height:16),pw.Text('APM Zuccaciye') ]));await sharePdf('Cari_Ekstre_${DateTime.now().millisecondsSinceEpoch}.pdf',pdf);}
 
 class UsersPage extends StatelessWidget {
   const UsersPage({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-    floatingActionButton: FloatingActionButton.extended(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateUserPage())), icon: const Icon(Icons.person_add), label: const Text('Kullanıcı aç')),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateUserPage())),
+      icon: const Icon(Icons.person_add), label: const Text('Personel aç')),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: db.collection('users').snapshots(),
       builder: (context, snap) {
+        if (snap.hasError) return Center(child: Text('Hata: ${snap.error}'));
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        return ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 90), children: snap.data!.docs.map((doc) {
-          final d = doc.data();
-          return Card(child: ListTile(
-            leading: CircleAvatar(child: Text((d['name'] ?? '?').toString().characters.first.toUpperCase())),
-            title: Text(d['name'] ?? 'Kullanıcı'),
-            subtitle: Text('${d['email'] ?? ''} • ${d['role'] == 'admin' ? 'Yetkili' : 'Personel'} • ${d['active'] == false ? 'Pasif' : 'Aktif'}'),
-            trailing: IconButton(icon: const Icon(Icons.tune, color: accent), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditUserPage(id: doc.id, data: d)))),
-          ));
-        }).toList());
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
+          children: snap.data!.docs.map((doc) {
+            final data = doc.data();
+            return Card(child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.person)),
+              title: Text(data['name'] ?? 'Kullanıcı'),
+              subtitle: Text('${data['email'] ?? ''} • ${data['role'] == 'admin' ? 'Yönetici' : 'Personel'} • ${data['active'] == false ? 'Pasif' : 'Aktif'}'),
+              trailing: IconButton(icon: const Icon(Icons.tune, color: accent), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditUserPage(id: doc.id, data: data)))),
+            ));
+          }).toList(),
+        );
       },
     ),
   );
 }
+class CreateUserPage extends StatefulWidget{const CreateUserPage({super.key});@override State<CreateUserPage> createState()=>_CreateUserPageState();}
+class _CreateUserPageState extends State<CreateUserPage>{final name=TextEditingController(),email=TextEditingController(),pass=TextEditingController();bool busy=false;Future<void> create()async{if(name.text.trim().isEmpty||email.text.trim().isEmpty||pass.text.length<6){showMsg(context,'Ad, e-posta ve en az 6 karakterli şifre girin.');return;}setState(()=>busy=true);try{final secondary=await Firebase.initializeApp(name:'secondary-auth-${DateTime.now().millisecondsSinceEpoch}',options:Firebase.app().options);final a=FirebaseAuth.instanceFor(app:secondary);final cred=await a.createUserWithEmailAndPassword(email:email.text.trim(),password:pass.text);await db.collection('users').doc(cred.user!.uid).set({'name':name.text.trim(),'email':email.text.trim(),'role':'staff','active':true,'permissions':{'products':false,'stock':false,'sales':false,'customers':false,'reports':false},'createdAt':FieldValue.serverTimestamp()});await a.signOut();await secondary.delete();if(mounted)Navigator.pop(context);}on FirebaseAuthException catch(e){showMsg(context,authMessage(e));}catch(e){showMsg(context,'Personel oluşturulamadı: $e');}finally{if(mounted)setState(()=>busy=false);}}
+@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Yeni personel')),body:ListView(padding:const EdgeInsets.all(16),children:[TextField(controller:name,decoration:const InputDecoration(labelText:'Ad soyad')),const SizedBox(height:12),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-posta')),const SizedBox(height:12),TextField(controller:pass,obscureText:true,decoration:const InputDecoration(labelText:'Geçici şifre (en az 6 karakter)')),const SizedBox(height:20),FilledButton(onPressed:busy?null:create,child:busy?const CircularProgressIndicator():const Text('PERSONEL OLUŞTUR'))]));}
+class EditUserPage extends StatefulWidget{final String id;final Map<String,dynamic> data;const EditUserPage({super.key,required this.id,required this.data});@override State<EditUserPage> createState()=>_EditUserPageState();}
+class _EditUserPageState extends State<EditUserPage>{late bool active;late Map<String,bool> perms;final labels={'products':'Ürün ekleme / düzenleme','stock':'Stok girişi ve çıkışı','sales':'Satış yapma','customers':'Cari hesapları görüntüleme / ödeme alma','reports':'Raporları görüntüleme'};@override void initState(){super.initState();active=widget.data['active']!=false;final p=widget.data['permissions'] as Map? ?? {};perms={for(final k in labels.keys)k:p[k]==true};}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Personel yetkileri')),body:ListView(padding:const EdgeInsets.all(16),children:[Text(widget.data['name']??'',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),Text(widget.data['email']??'',style:const TextStyle(color:muted)),const SizedBox(height:16),SwitchListTile(value:active,onChanged:(v)=>setState(()=>active=v),title:const Text('Hesap aktif')),const Divider(),...labels.entries.map((e)=>SwitchListTile(value:perms[e.key]??false,onChanged:(v)=>setState(()=>perms[e.key]=v),title:Text(e.value))),const SizedBox(height:20),FilledButton(onPressed:()async{try{await db.collection('users').doc(widget.id).update({'active':active,'permissions':perms});if(context.mounted)Navigator.pop(context);}catch(e){showMsg(context,'Yetkiler kaydedilemedi: $e');}},child:const Text('YETKİLERİ KAYDET'))]));}
 
-class CreateUserPage extends StatefulWidget {
-  const CreateUserPage({super.key});
-  @override
-  State<CreateUserPage> createState() => _CreateUserPageState();
-}
-class _CreateUserPageState extends State<CreateUserPage> {
-  final name = TextEditingController(), email = TextEditingController(), pass = TextEditingController();
-  bool busy = false;
-  Future<void> create() async {
-    if (name.text.trim().isEmpty || email.text.trim().isEmpty || pass.text.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ad, e-posta ve en az 6 karakterli şifre girin.'))); return;
-    }
-    setState(() => busy = true);
-    try {
-      // İkincil hesap oluştururken mevcut yöneticinin oturumu kapanmasın diye
-      // Firebase Auth kullanıcı oluşturma işlemi ayrı bir uygulama örneğinde yapılır.
-      final secondary = await Firebase.initializeApp(name: 'secondary-auth', options: Firebase.app().options);
-      final secondaryAuth = FirebaseAuth.instanceFor(app: secondary);
-      final cred = await secondaryAuth.createUserWithEmailAndPassword(email: email.text.trim(), password: pass.text);
-      await db.collection('users').doc(cred.user!.uid).set({
-        'name': name.text.trim(), 'email': email.text.trim(), 'role': 'staff', 'active': true,
-        'permissions': {'products': false, 'stock': false},
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      await secondaryAuth.signOut(); await secondary.delete();
-      if (mounted) Navigator.pop(context);
-    } on FirebaseAuthException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(authMessage(e))));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kullanıcı oluşturulamadı: $e')));
-    } finally { if (mounted) setState(() => busy = false); }
-  }
-  @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Yeni kullanıcı')), body: ListView(padding: const EdgeInsets.all(16), children: [
-    TextField(controller: name, decoration: const InputDecoration(labelText: 'Ad soyad')),
-    const SizedBox(height: 12), TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'E-posta')),
-    const SizedBox(height: 12), TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Geçici şifre (en az 6 karakter)')),
-    const SizedBox(height: 20), FilledButton(onPressed: busy ? null : create, child: busy ? const CircularProgressIndicator() : const Text('PERSONEL OLUŞTUR')),
-  ]));
-}
-
-class EditUserPage extends StatefulWidget {
-  final String id; final Map<String, dynamic> data;
-  const EditUserPage({super.key, required this.id, required this.data});
-  @override
-  State<EditUserPage> createState() => _EditUserPageState();
-}
-class _EditUserPageState extends State<EditUserPage> {
-  late bool active, products, stock;
-  @override
-  void initState() {
-    super.initState();
-    active = widget.data['active'] != false;
-    final p = widget.data['permissions'] as Map? ?? {};
-    products = p['products'] == true; stock = p['stock'] == true;
-  }
-  @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Kullanıcı yetkileri')), body: ListView(padding: const EdgeInsets.all(16), children: [
-    Text(widget.data['name'] ?? '', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-    Text(widget.data['email'] ?? '', style: const TextStyle(color: muted)),
-    const SizedBox(height: 20),
-    SwitchListTile(value: active, onChanged: (v) => setState(() => active = v), title: const Text('Hesap aktif')),
-    SwitchListTile(value: products, onChanged: (v) => setState(() => products = v), title: const Text('Ürünleri yönetme izni')),
-    SwitchListTile(value: stock, onChanged: (v) => setState(() => stock = v), title: const Text('Stok yönetme izni')),
-    const SizedBox(height: 20),
-    FilledButton(onPressed: () async {
-      await db.collection('users').doc(widget.id).update({'active': active, 'permissions': {'products': products, 'stock': stock}});
-      if (context.mounted) Navigator.pop(context);
-    }, child: const Text('YETKİLERİ KAYDET')),
-  ]));
-}
+String dateText(dynamic v){if(v is Timestamp){final d=v.toDate();return '${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}.${d.year} ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';}return '-';}
+Future<bool> confirm(BuildContext c,String title,String msg)async=>(await showDialog<bool>(context:c,builder:(x)=>AlertDialog(title:Text(title),content:Text(msg),actions:[TextButton(onPressed:()=>Navigator.pop(x,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(x,true),child:const Text('Onayla'))])))??false;
+void showMsg(BuildContext c,String s){ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(s)));}
