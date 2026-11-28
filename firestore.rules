@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function activeUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().active == true; }
+    function admin() { return activeUser() && profile().role == 'admin'; }
+    function canProducts() { return admin() || (activeUser() && profile().permissions.products == true); }
+    function canStock() { return admin() || (activeUser() && profile().permissions.stock == true); }
+
+    match /users/{uid} {
+      allow read: if admin() || (signedIn() && request.auth.uid == uid);
+      allow create: if admin();
+      allow update, delete: if admin();
+    }
+    match /products/{productId} {
+      allow read: if activeUser();
+      allow create, delete: if canProducts();
+      allow update: if canProducts() ||
+        (canStock() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']));
+    }
+    match /stock_movements/{movementId} {
+      allow read: if canStock();
+      allow create: if canStock();
+      allow update, delete: if admin();
+    }
+  }
+}

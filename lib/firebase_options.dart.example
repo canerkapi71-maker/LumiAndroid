@@ -1,0 +1,15 @@
+// Firebase bağlantısını kurduktan sonra:
+// dart pub global activate flutterfire_cli
+// flutterfire configure
+// Komutun oluşturduğu firebase_options.dart dosyasını lib/ içine koyun.
+// Bu örnek dosya bilerek gerçek anahtar içermez.
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+
+class DefaultFirebaseOptions {
+  static FirebaseOptions get currentPlatform {
+    throw UnsupportedError(
+      'Firebase yapılandırılmadı. README.md içindeki Firebase kurulumunu tamamlayın.',
+    );
+  }
+}
