@@ -356,7 +356,8 @@ class _ReportsPageState extends State<ReportsPage> {
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: db.collection('products').snapshots(),
             builder: (context, products) {
-              if (products.hasError) return Text('Stok raporu alınamadı: ${products.error}');\n              if (!products.hasData) return const LinearProgressIndicator();
+              if (products.hasError) return Text('Stok raporu alınamadı: ${products.error}');
+              if (!products.hasData) return const LinearProgressIndicator();
               final docs = products.data!.docs;
               final low = docs.where((d) => ((d.data()['stock'] as num?)?.toInt() ?? 0) <= 5).toList();
               final total = docs.fold<int>(0, (sum, d) => sum + ((d.data()['stock'] as num?)?.toInt() ?? 0));
@@ -372,7 +373,8 @@ class _ReportsPageState extends State<ReportsPage> {
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: db.collection('customers').orderBy('balance', descending: true).limit(100).snapshots(),
             builder: (context, customers) {
-              if (customers.hasError) return Text('Cari raporu alınamadı: ${customers.error}');\n              if (!customers.hasData) return const LinearProgressIndicator();
+              if (customers.hasError) return Text('Cari raporu alınamadı: ${customers.error}');
+              if (!customers.hasData) return const LinearProgressIndicator();
               final debt = customers.data!.docs.where((d) => ((d.data()['balance'] as num?)?.toDouble() ?? 0) > 0).toList();
               final sum = debt.fold<double>(0, (a, d) => a + ((d.data()['balance'] as num?)?.toDouble() ?? 0));
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
