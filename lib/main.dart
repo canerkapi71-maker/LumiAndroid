@@ -126,8 +126,19 @@ class _ProductFormPageState extends State<ProductFormPage>{final name=TextEditin
 List<String> tokens(String n,String b){final v=<String>{n.toLowerCase().trim(),b.trim()};for(final w in n.toLowerCase().split(RegExp(r'\s+'))){if(w.length>=2)v.add(w);}return v.where((e)=>e.isNotEmpty).toList();}
 Future<void> save()async{final p=double.tryParse(price.text.replaceAll(',','.'));final q=int.tryParse(stock.text)??0;final dp=double.tryParse(discount.text.replaceAll(',','.'));if(name.text.trim().isEmpty||p==null||p<0){showMsg(context,'Ürün adı ve geçerli satış fiyatı zorunludur.');return;}setState(()=>busy=true);try{final n=name.text.trim(),b=barcode.text.trim();final data=<String,dynamic>{'name':n,'barcode':b,'category':category.text.trim(),'price':p,'costPrice':double.tryParse(costPrice.text.replaceAll(',','.'))??0,'discountPrice':dp,'stock':q,'description':description.text.trim(),'searchTokens':tokens(n,b),'updatedAt':FieldValue.serverTimestamp(),'updatedBy':auth.currentUser!.uid};if(widget.id==null){data['createdAt']=FieldValue.serverTimestamp();await db.collection('products').add(data);}else{await db.collection('products').doc(widget.id).update(data);}if(mounted)Navigator.pop(context);}catch(e){showMsg(context,'Kaydedilemedi: $e');}finally{if(mounted)setState(()=>busy=false);}}
 Future<void> delete()async{final ok=await confirm(context,'Ürün silinsin mi?','Bu işlem geri alınamaz.');if(ok){await db.collection('products').doc(widget.id).delete();if(mounted)Navigator.pop(context);}}
+Future<void> scanBarcode() async {
+  final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const ScannerPage()));
+  if (code != null && code.isNotEmpty && mounted) {
+    barcode.text = code;
+    setState(() {});
+    SystemSound.play(SystemSoundType.click);
+    HapticFeedback.mediumImpact();
+  }
+}
 Widget field(TextEditingController c,String l,{TextInputType type=TextInputType.text})=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(controller:c,keyboardType:type,decoration:InputDecoration(labelText:l)));
-@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.id==null?'Yeni ürün':'Ürünü düzenle'),actions:[if(widget.id!=null)IconButton(onPressed:delete,icon:const Icon(Icons.delete_outline,color:Colors.redAccent))]),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:74,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:const Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.inventory_2_outlined,color:accent),SizedBox(width:10),Text('Fotoğrafsız ürün kartı') ])),const SizedBox(height:18),field(name,'Ürün adı *'),field(barcode,'Barkod'),field(category,'Kategori'),Row(children:[Expanded(child:field(price,'Satış fiyatı (₺) *',type:const TextInputType.numberWithOptions(decimal:true))),const SizedBox(width:10),Expanded(child:field(costPrice,'Alış fiyatı (₺)',type:const TextInputType.numberWithOptions(decimal:true)))]),field(discount,'İndirimli fiyat (₺)',type:const TextInputType.numberWithOptions(decimal:true)),field(stock,'Stok miktarı',type:TextInputType.number),field(description,'Açıklama / not'),const SizedBox(height:8),FilledButton(onPressed:busy?null:save,child:busy?const CircularProgressIndicator():const Text('KAYDET'))]));}
+@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.id==null?'Yeni ürün':'Ürünü düzenle'),actions:[if(widget.id!=null)IconButton(onPressed:delete,icon:const Icon(Icons.delete_outline,color:Colors.redAccent))]),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:74,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:const Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.inventory_2_outlined,color:accent),SizedBox(width:10),Text('Fotoğrafsız ürün kartı') ])),const SizedBox(height:18),field(name,'Ürün adı *'),
+Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(controller:barcode,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:'Barkod',hintText:'Barkodu okut veya elle yaz',suffixIcon:IconButton(tooltip:'Kamerayla barkod okut',onPressed:busy?null:scanBarcode,icon:const Icon(Icons.qr_code_scanner,color:accent))))),
+field(category,'Kategori'),Row(children:[Expanded(child:field(price,'Satış fiyatı (₺) *',type:const TextInputType.numberWithOptions(decimal:true))),const SizedBox(width:10),Expanded(child:field(costPrice,'Alış fiyatı (₺)',type:const TextInputType.numberWithOptions(decimal:true)))]),field(discount,'İndirimli fiyat (₺)',type:const TextInputType.numberWithOptions(decimal:true)),field(stock,'Stok miktarı',type:TextInputType.number),field(description,'Açıklama / not'),const SizedBox(height:8),FilledButton(onPressed:busy?null:save,child:busy?const CircularProgressIndicator():const Text('KAYDET'))]));}
 
 class StockPage extends StatelessWidget {
   const StockPage({super.key});
@@ -289,7 +300,9 @@ class _ReportsPageState extends State<ReportsPage> {
       if (!snap.hasData) return const Center(child: CircularProgressIndicator());
       final sales = snap.data!.docs.where((doc) {
         final created = doc.data()['createdAt'];
-        return created is Timestamp && !created.toDate().isBefore(start);
+        if (period == 'Tüm zamanlar') return true;
+        if (created is! Timestamp) return false;
+        return !created.toDate().isBefore(start);
       }).toList();
       double revenue = 0, cash = 0, card = 0, credit = 0, profit = 0;
       final Map<String, int> units = {};
@@ -327,7 +340,7 @@ class _ReportsPageState extends State<ReportsPage> {
             childAspectRatio: 1.65, crossAxisSpacing: 8, mainAxisSpacing: 8,
             children: [
               MetricCard('Toplam ciro', revenue, '₺', Icons.trending_up),
-              MetricCard('Satış adedi', sales.length.toDouble(), ' adet', Icons.receipt_long),
+              MetricCard('Satış işlemi', sales.length.toDouble(), ' adet', Icons.receipt_long),
               MetricCard('Nakit', cash, '₺', Icons.payments),
               MetricCard('Kart', card, '₺', Icons.credit_card),
               MetricCard('Veresiye', credit, '₺', Icons.account_balance_wallet),
@@ -343,7 +356,7 @@ class _ReportsPageState extends State<ReportsPage> {
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: db.collection('products').snapshots(),
             builder: (context, products) {
-              if (!products.hasData) return const LinearProgressIndicator();
+              if (products.hasError) return Text('Stok raporu alınamadı: ${products.error}');\n              if (!products.hasData) return const LinearProgressIndicator();
               final docs = products.data!.docs;
               final low = docs.where((d) => ((d.data()['stock'] as num?)?.toInt() ?? 0) <= 5).toList();
               final total = docs.fold<int>(0, (sum, d) => sum + ((d.data()['stock'] as num?)?.toInt() ?? 0));
@@ -359,7 +372,7 @@ class _ReportsPageState extends State<ReportsPage> {
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: db.collection('customers').orderBy('balance', descending: true).limit(100).snapshots(),
             builder: (context, customers) {
-              if (!customers.hasData) return const LinearProgressIndicator();
+              if (customers.hasError) return Text('Cari raporu alınamadı: ${customers.error}');\n              if (!customers.hasData) return const LinearProgressIndicator();
               final debt = customers.data!.docs.where((d) => ((d.data()['balance'] as num?)?.toDouble() ?? 0) > 0).toList();
               final sum = debt.fold<double>(0, (a, d) => a + ((d.data()['balance'] as num?)?.toDouble() ?? 0));
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
