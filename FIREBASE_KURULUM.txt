@@ -16,3 +16,7 @@ GÜVENLİK NOTU:
 Firestore kuralları işletme üyeliği ve rolü denetler. Merkez hesabının role alanı yalnızca Firebase Console üzerinden atanmalıdır. Spark ücretsiz kotayla sınırlıdır; kullanım arttığında kotalar aşılabilir.
 
 APK: GitHub deposuna proje içeriğini yükleyin; Actions > Android APK iş akışını çalıştırın; başarılı derlemeden sonra Artifact dosyasını indirin.
+
+
+YENİ MODÜLLER:
+Güncellenmiş firestore.rules kurallarını Firebase Console > Firestore Database > Rules alanında yayınlayın. Yeni kayıtlar businesses/{businessId}/cash_transactions ve businesses/{businessId}/attendance altında tutulur. Eski ürün, satış, cari koleksiyonları ve kimlik yapısı değiştirilmemiştir. Personel erişimi için Personel ve yetkiler ekranından Kasa, Gelir-gider ve Personel devam izinlerini açın. Excel rapor dışa aktarımı cihazın paylaşım menüsünü kullanır.

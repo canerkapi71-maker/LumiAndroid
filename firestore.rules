@@ -72,6 +72,20 @@ service cloud.firestore {
         allow create: if allowed(businessId, 'customers') || allowed(businessId, 'sales');
         allow update, delete: if tenantAdmin(businessId);
       }
+
+      // Gelir-gider ve kasa hareketleri aynı tenant altında tutulur.
+      match /cash_transactions/{transactionId} {
+        allow read: if allowed(businessId, 'cash') || allowed(businessId, 'expenses') || allowed(businessId, 'reports');
+        allow create: if allowed(businessId, 'cash') || allowed(businessId, 'expenses');
+        allow update, delete: if tenantAdmin(businessId);
+      }
+      // Personel devam kayıtları yalnızca kendi işletmesince erişilebilir.
+      match /attendance/{attendanceId} {
+        allow read: if tenantAdmin(businessId) || allowed(businessId, 'attendance');
+        allow create: if tenantUser(businessId) && (request.resource.data.userId == request.auth.uid || tenantAdmin(businessId));
+        allow update: if tenantAdmin(businessId) || (tenantUser(businessId) && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+        allow delete: if tenantAdmin(businessId);
+      }
     }
   }
 }
