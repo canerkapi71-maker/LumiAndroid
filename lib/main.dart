@@ -666,7 +666,6 @@ class AttendancePage extends StatelessWidget{
  sectionTitle('Son personel kayıtları'),...s.data!.docs.map((d){final x=d.data();return ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(x['name']??'Personel'),subtitle:Text('Giriş: ${dateText(x['checkInAt'])}\nÇıkış: ${dateText(x['checkOutAt'])}'),isThreeLine:true);})
  ]);})));
  }
-}
 
 Future<void> exportSalesExcel(String period,List<QueryDocumentSnapshot<Map<String,dynamic>>> sales)async{
  final book=xls.Excel.createExcel();final sheet=book['Satışlar'];sheet.appendRow([xls.TextCellValue('Tarih'),xls.TextCellValue('Ödeme'),xls.TextCellValue('Toplam (TL)'),xls.TextCellValue('Ürünler')]);
