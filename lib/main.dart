@@ -753,7 +753,6 @@ class AttendancePage extends StatelessWidget{
  Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[Text(working?'Mesainiz devam ediyor':'Mesai kaydınız bulunmuyor',style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:12),FilledButton.icon(onPressed:()=>toggle(context,{'name':auth.currentUser?.displayName??'Personel'}),icon:Icon(working?Icons.logout:Icons.login),label:Text(working?'ÇIKIŞ YAP':'İŞE GİRİŞ YAP'))]))),
  sectionTitle('Son personel kayıtları'),...s.data!.docs.map((d){final x=d.data();return ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(x['name']??'Personel'),subtitle:Text('Giriş: ${dateText(x['checkInAt'])}\nÇıkış: ${dateText(x['checkOutAt'])}'),isThreeLine:true);})
  ]);})));
- }
 }
 
 Future<void> exportSalesExcel(String period,List<QueryDocumentSnapshot<Map<String,dynamic>>> sales)async{
@@ -796,7 +795,6 @@ class _PurchasePageState extends State<PurchasePage>{
   const SizedBox(height:22),const Text('SON ALIŞLAR',style:TextStyle(fontWeight:FontWeight.bold,color:accent)),
   StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('purchases').orderBy('createdAt',descending:true).limit(30).snapshots(),builder:(c,p){if(!p.hasData)return const LinearProgressIndicator();return Column(children:p.data!.docs.map((d){final x=d.data();return Card(child:ListTile(title:Text(x['productName']??''),subtitle:Text('${x['supplier']??''} • ${x['quantity']??0} adet • Alış: ${x['costPrice']??0} ₺'),trailing:Text('${((x['lineTotal'] as num?)??0).toStringAsFixed(2)} ₺')));}).toList());})
  ]);}));
- }
 }
 
 class StockCountPage extends StatefulWidget{const StockCountPage({super.key});@override State<StockCountPage> createState()=>_StockCountPageState();}
@@ -874,7 +872,6 @@ class _StockCountPageState extends State<StockCountPage>{
    },
   ),
  );
- }
 }
 
 class PlatformCenterPage extends StatelessWidget {
