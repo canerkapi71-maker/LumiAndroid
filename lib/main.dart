@@ -1,5 +1,8 @@
 import 'dart:math';
 import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:excel/excel.dart' as xls;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -18,6 +21,24 @@ const accent = Color(0xFF58A6FF);
 const muted = Color(0xFF9BAAC3);
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
+const secureStorage = FlutterSecureStorage();
+final ValueNotifier<bool> localLocked = ValueNotifier<bool>(false);
+
+Future<void> saveOfflineCredential(String email, String password) async {
+  final random = Random.secure();
+  final salt = List<int>.generate(16, (_) => random.nextInt(256));
+  final saltText = salt.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  final digest = sha256.convert('$saltText:$password'.codeUnits).toString();
+  await secureStorage.write(key: 'offline_email', value: email.trim());
+  await secureStorage.write(key: 'offline_salt', value: saltText);
+  await secureStorage.write(key: 'offline_password_hash', value: digest);
+}
+
+Future<void> lockApp() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool('local_app_locked', true);
+  localLocked.value = true;
+}
 String activeBusinessId = '';
 CollectionReference<Map<String, dynamic>> tenantCollection(String name) {
   if (activeBusinessId.isEmpty) throw StateError('İşletme oturumu bulunamadı.');
@@ -33,6 +54,8 @@ Future<void> main() async {
     persistenceEnabled: true,
     cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
   );
+  final prefs = await SharedPreferences.getInstance();
+  localLocked.value = prefs.getBool('local_app_locked') ?? false;
   runApp(const IsletmemApp());
 }
 
@@ -60,7 +83,12 @@ class AuthGate extends StatelessWidget {
   Widget build(BuildContext context) => StreamBuilder<User?>(stream: auth.authStateChanges(), builder: (context, s) {
     if (s.connectionState == ConnectionState.waiting) return const LoadingPage();
     if (s.data == null) return const LoginPage();
-    return RoleGate(user: s.data!);
+    return ValueListenableBuilder<bool>(
+      valueListenable: localLocked,
+      builder: (context, locked, _) => locked
+          ? const LocalUnlockPage()
+          : RoleGate(user: s.data!),
+    );
   });
 }
 class LoadingPage extends StatelessWidget { const LoadingPage({super.key}); @override Widget build(BuildContext context) => const Scaffold(body: Center(child: CircularProgressIndicator())); }
@@ -83,9 +111,71 @@ class RoleGate extends StatelessWidget {
 class LoginPage extends StatefulWidget { const LoginPage({super.key}); @override State<LoginPage> createState()=>_LoginPageState(); }
 class _LoginPageState extends State<LoginPage> {
   final email=TextEditingController(), password=TextEditingController(); bool busy=false,hide=true; String? error;
-  Future<void> login() async { if(email.text.trim().isEmpty||password.text.isEmpty)return; setState(() { busy=true; error=null; }); try { await auth.signInWithEmailAndPassword(email:email.text.trim(),password:password.text); } on FirebaseAuthException catch(e){error=authMessage(e);} catch(e){error='Giriş yapılamadı: $e';} if(mounted)setState(()=>busy=false); }
+  Future<void> login() async { if(email.text.trim().isEmpty||password.text.isEmpty)return; setState(() { busy=true; error=null; }); try { await auth.signInWithEmailAndPassword(email:email.text.trim(),password:password.text); await saveOfflineCredential(email.text.trim(), password.text); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('local_app_locked', false); localLocked.value = false; } on FirebaseAuthException catch(e){error=authMessage(e);} catch(e){error='Giriş yapılamadı: $e';} if(mounted)setState(()=>busy=false); }
   @override Widget build(BuildContext context)=>Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[Container(height:82,decoration:BoxDecoration(color:accent.withOpacity(.15),borderRadius:BorderRadius.circular(24)),child:const Icon(Icons.storefront_rounded,size:44,color:accent)),const SizedBox(height:24),const Text('İŞLETMEM',textAlign:TextAlign.center,style:TextStyle(fontSize:27,fontWeight:FontWeight.w900,letterSpacing:1.2)),const SizedBox(height:6),const Text('Satış • Stok • Cari • Raporlama',textAlign:TextAlign.center,style:TextStyle(color:muted)),const SizedBox(height:32),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-posta',prefixIcon:Icon(Icons.person_outline))),const SizedBox(height:14),TextField(controller:password,obscureText:hide,onSubmitted:(_)=>login(),decoration:InputDecoration(labelText:'Şifre',prefixIcon:const Icon(Icons.lock_outline),suffixIcon:IconButton(onPressed:()=>setState(()=>hide=!hide),icon:Icon(hide?Icons.visibility:Icons.visibility_off)))),if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.redAccent))),const SizedBox(height:22),FilledButton(onPressed:busy?null:login,style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:16)),child:busy?const CircularProgressIndicator():const Text('GİRİŞ YAP')),const SizedBox(height:14),const Text('Hesap oluşturma işlemi yönetici tarafından yapılır.',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:12))]))))));
 }
+class LocalUnlockPage extends StatefulWidget {
+  const LocalUnlockPage({super.key});
+  @override
+  State<LocalUnlockPage> createState() => _LocalUnlockPageState();
+}
+
+class _LocalUnlockPageState extends State<LocalUnlockPage> {
+  final password = TextEditingController();
+  bool busy = false;
+  bool hide = true;
+  String? error;
+
+  Future<void> unlock() async {
+    if (password.text.isEmpty || busy) return;
+    setState(() { busy = true; error = null; });
+    try {
+      final salt = await secureStorage.read(key: 'offline_salt');
+      final savedHash = await secureStorage.read(key: 'offline_password_hash');
+      if (salt == null || savedHash == null) {
+        throw Exception('Çevrimdışı giriş kaydı bulunamadı. İnternet bağlantısıyla giriş yapın.');
+      }
+      final enteredHash = sha256.convert('$salt:${password.text}'.codeUnits).toString();
+      if (enteredHash != savedHash) {
+        throw Exception('Şifre hatalı.');
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('local_app_locked', false);
+      localLocked.value = false;
+    } catch (e) {
+      error = e.toString().replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  void dispose() { password.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(height: 82, decoration: BoxDecoration(color: accent.withOpacity(.15), borderRadius: BorderRadius.circular(24)), child: const Icon(Icons.lock_person_rounded, size: 44, color: accent)),
+          const SizedBox(height: 24),
+          const Text('İŞLETMEM KİLİTLİ', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text('İnternet bağlantısı olmadan devam etmek için daha önce kullandığınız şifreyi girin.', textAlign: TextAlign.center, style: TextStyle(color: muted)),
+          const SizedBox(height: 28),
+          FutureBuilder<String?>(future: secureStorage.read(key: 'offline_email'), builder: (context, snapshot) => Text(snapshot.data ?? 'Kayıtlı kullanıcı', textAlign: TextAlign.center, style: const TextStyle(color: muted))),
+          const SizedBox(height: 18),
+          TextField(controller: password, obscureText: hide, onSubmitted: (_) => unlock(), decoration: InputDecoration(labelText: 'Şifre', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide), icon: Icon(hide ? Icons.visibility : Icons.visibility_off)))),
+          if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+          const SizedBox(height: 22),
+          FilledButton(onPressed: busy ? null : unlock, style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)), child: busy ? const CircularProgressIndicator() : const Text('ÇEVRİMDIŞI DEVAM ET')),
+          const SizedBox(height: 12),
+          const Text('Not: Bu ekran Firebase oturumunu kapatmaz. İnternet geldiğinde bekleyen işlemler eşitlenebilir.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+        ])),
+    ))),
+  );
+}
+
 String authMessage(FirebaseAuthException e){switch(e.code){case'user-not-found':case'invalid-credential':case'wrong-password':return'E-posta veya şifre hatalı.';case'invalid-email':return'Geçerli bir e-posta girin.';case'email-already-in-use':return'Bu e-posta zaten kayıtlı.';case'too-many-requests':return'Çok fazla deneme yapıldı. Daha sonra tekrar deneyin.';default:return e.message??'Kimlik doğrulama hatası.';}}
 
 class HomePage extends StatefulWidget { final User user; final Map<String,dynamic> profile; final Map<String,dynamic> business; const HomePage({super.key,required this.user,required this.profile,required this.business}); @override State<HomePage> createState()=>_HomePageState(); }
@@ -105,7 +195,7 @@ class _HomePageState extends State<HomePage>{
   pages.add(MorePage(admin:admin,canCustomers:can('customers'),canReports:can('reports'),canCash:can('cash'),canExpenses:can('expenses'),canAttendance:can('attendance')));
   nav.add(const NavigationDestination(icon:Icon(Icons.grid_view),label:'Diğer'));
   final selected=index.clamp(0,pages.length-1);
-  return Scaffold(appBar:AppBar(title:Text((widget.business['businessName']??'İşletmem').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),actions:[Padding(padding:const EdgeInsets.only(right:8),child:Center(child:Text(widget.profile['name']??'Kullanıcı',style:const TextStyle(color:muted)))),IconButton(tooltip:'Çıkış yap',onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout))]),body:IndexedStack(index:selected,children:pages),bottomNavigationBar:NavigationBar(selectedIndex:selected,onDestinationSelected:(v)=>setState(()=>index=v),destinations:nav));
+  return Scaffold(appBar:AppBar(title:Text((widget.business['businessName']??'İşletmem').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),actions:[Padding(padding:const EdgeInsets.only(right:8),child:Center(child:Text(widget.profile['name']??'Kullanıcı',style:const TextStyle(color:muted)))),IconButton(tooltip:'Kilitle',onPressed:lockApp,icon:const Icon(Icons.lock_outline))]),body:IndexedStack(index:selected,children:pages),bottomNavigationBar:NavigationBar(selectedIndex:selected,onDestinationSelected:(v)=>setState(()=>index=v),destinations:nav));
  }
 }
 class MorePage extends StatelessWidget{
@@ -576,6 +666,7 @@ class AttendancePage extends StatelessWidget{
  sectionTitle('Son personel kayıtları'),...s.data!.docs.map((d){final x=d.data();return ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(x['name']??'Personel'),subtitle:Text('Giriş: ${dateText(x['checkInAt'])}\nÇıkış: ${dateText(x['checkOutAt'])}'),isThreeLine:true);})
  ]);})));
  }
+}
 
 Future<void> exportSalesExcel(String period,List<QueryDocumentSnapshot<Map<String,dynamic>>> sales)async{
  final book=xls.Excel.createExcel();final sheet=book['Satışlar'];sheet.appendRow([xls.TextCellValue('Tarih'),xls.TextCellValue('Ödeme'),xls.TextCellValue('Toplam (TL)'),xls.TextCellValue('Ürünler')]);

@@ -21,3 +21,9 @@ Firebase Console > Firestore Rules bölümünde güncellenmiş firestore.rules d
 - İlk oturum açma ve işletme/kullanıcı yetkilendirmesinin cihaza indirilmesi için internet gerekir. Sonraki açılışlarda Firebase oturumu cihazda duruyorsa internet olmadan uygulama açılır.
 - Uygulamayı çevrimdışı kullanmadan önce internet varken giriş yapın ve Ürünler, Stok, Cari, Kasa gibi kullanacağınız modülleri açarak verilerin cihaz önbelleğine alınmasını sağlayın. Uygulamadan çıkış yapmayın; çıkış Firebase oturumunu kapatır.
 - Çevrimdışı farklı cihazlarda eşzamanlı stok işlemi yapılırsa stok çakışması yaşanabilir. Tek cihaz çevrimdışı kullanım için uygundur; bağlantı gelince bekleyen yazmalar gönderilir.
+
+## Çevrimdışı kilit açma
+- Uygulamaya internet varken Firebase hesabıyla en az bir kez giriş yapılmalıdır.
+- Ana ekrandaki kilit simgesi Firebase oturumunu kapatmaz; uygulamayı cihazdaki güvenli yerel şifre doğrulamasıyla kilitler.
+- İnternet yokken aynı şifreyle kilit açılabilir. Firebase oturumu korunur; Firestore'un yerel önbelleğe aldığı veriler kullanılabilir ve bekleyen yazmalar bağlantı gelince gönderilir.
+- Android uygulamasını kaldırmak veya uygulama verilerini temizlemek yerel kimlik bilgisini ve Firestore önbelleğini silebilir. Tamamen çıkış yapıldıysa yeniden giriş için internet gerekir.
