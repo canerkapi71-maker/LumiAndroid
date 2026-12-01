@@ -1,13 +1,18 @@
-İŞLETMEM – MEVCUT FIREBASE PROJESİ
+İŞLETMEM – ÇOKLU İŞLETME / FIREBASE SPARK KURULUMU
 
-Bu marka güncellemesi mevcut Firebase projesini kullanır. Yeni Firebase projesi açmayın.
+Bu sürüm tek Firebase projesiyle çoklu işletme mimarisi kullanır. İşletme verileri businesses/{businessId}/ alt koleksiyonlarında tutulur. Storage ve Cloud Functions kullanılmaz.
 
-1) Firebase Console > Authentication > Sign-in method bölümünde Email/Password açık olmalı.
-2) Firestore koleksiyonlarını veya mevcut kayıtları silmeyin.
-3) Bu paketin mevcut firestore.rules dosyasını çoklu işletme güvenlik kuralları gibi yayınlamayın; mevcut tek-işletme kurallarıdır.
-4) google-services.json ve lib/firebase_options.dart mevcut projeye aittir; koruyun.
-5) GitHub deposuna proje içeriğini yükleyin. Actions > İşletmem Android APK iş akışını çalıştırın. Artifact adı: isletmem-apk.
+1) Firebase Console > Authentication > Sign-in method > Email/Password etkin olmalı.
+2) Firestore > Rules bölümüne projedeki firestore.rules dosyasını yapıştırıp Publish edin. Önce mevcut kurallarınızı yedekleyin.
+3) İlk merkez hesabını Authentication > Users > Add user ile oluşturun.
+4) Oluşan UID ile Firestore users/{UID} belgesi oluşturun. Alanlar: name (string), email (string), role (string: platform_admin), active (boolean: true), permissions (map: boş).
+5) Uygulamaya merkez hesabıyla giriş yapın. İşletme oluştur ekranından ticari unvan, vergi dairesi/no, yetkili, e-posta ve ilk şifreyi girin. İşletme kodu KAPI-001, KAPI-002 ... şeklinde atanır. Kod üretimi eşzamanlı işletme oluşturma için kilitlenmemiştir; aynı anda tek merkez kullanıcısı işletme oluşturmalıdır.
+6) İşletme yöneticisi giriş yaptıktan sonra Diğer > Personel ve yetkiler ekranından personel oluşturabilir. Personel hesapları aynı Firebase projesinde ikincil Auth oturumu ile açılır.
 
-ÖNEMLİ: Bu paket yalnızca marka güncellemesidir. KAPI-001 veri taşıması ve çoklu işletme güvenlik modeli henüz uygulanmadı. Firestore verilerini değiştirmeyin ve bu paketi müşterilere dağıtmayın.
+ÇOK ÖNEMLİ – ESKİ VERİLERİN TAŞINMASI:
+Eski uygulamanın kök koleksiyonları (products, sales, customers, stock_movements, customer_transactions) yeni businesses/{KAPI-001}/ alt koleksiyonlarına kendiliğinden taşınmaz. Bu projeyi ilk kez yayınlamadan önce eski veritabanınızın dışa aktarım/yedeğini alın ve kayıtları KAPI-001 alt koleksiyonlarına taşıyın. Taşıma yapılana kadar eski ürün/satış verileri yeni uygulamada görünmez. Eski koleksiyonları SİLMEYİN. Bu ZIP otomatik veri taşıma aracı içermez.
 
-Firebase Android uygulama paket kimliği, mevcut Firebase bağlantısının çalışması için teknik olarak korunmuştur. Bu kimlik uygulama içinde görünen marka adı değildir.
+GÜVENLİK NOTU:
+Firestore kuralları işletme üyeliği ve rolü denetler. Merkez hesabının role alanı yalnızca Firebase Console üzerinden atanmalıdır. Spark ücretsiz kotayla sınırlıdır; kullanım arttığında kotalar aşılabilir.
+
+APK: GitHub deposuna proje içeriğini yükleyin; Actions > Android APK iş akışını çalıştırın; başarılı derlemeden sonra Artifact dosyasını indirin.

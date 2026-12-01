@@ -1,5 +1,5 @@
 name: isletmem
-description: İşletme satış, stok ve cari takip uygulaması
+description: İşletmem çoklu işletme yönetim uygulaması
 publish_to: "none"
 version: 1.0.0+1
 
