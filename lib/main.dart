@@ -15,10 +15,11 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'firebase_options.dart';
 
-const navy = Color(0xFF101B33);
-const panel = Color(0xFF192844);
-const accent = Color(0xFF58A6FF);
-const muted = Color(0xFF9BAAC3);
+const navy = Color(0xFF17243A);
+const panel = Color(0xFFFFFFFF);
+const accent = Color(0xFF087F8C);
+const muted = Color(0xFF667085);
+const pageBg = Color(0xFFF3F6FA);
 final auth = FirebaseAuth.instance;
 final db = FirebaseFirestore.instance;
 const secureStorage = FlutterSecureStorage();
@@ -64,16 +65,41 @@ class IsletmemApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'İşletmem', debugShowCheckedModeBanner: false,
-    theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: navy,
-      colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
-      appBarTheme: const AppBarTheme(backgroundColor: navy, elevation: 0),
-      inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: panel,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: accent)),
-        labelStyle: const TextStyle(color: muted)),
-      cardTheme: CardThemeData(color: panel, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-      useMaterial3: true),
+    theme: ThemeData(
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: pageBg,
+      colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.light, surface: Colors.white),
+      primaryColor: accent,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.white, foregroundColor: navy, elevation: 0,
+        centerTitle: false, surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(color: navy, fontSize: 19, fontWeight: FontWeight.w800),
+        iconTheme: IconThemeData(color: navy),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true, fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE3E8EF))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE3E8EF))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: accent, width: 1.5)),
+        labelStyle: const TextStyle(color: muted), hintStyle: const TextStyle(color: Color(0xFF98A2B3)),
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white, elevation: 1, shadowColor: const Color(0x140B1F33),
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE9EEF4))),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white, elevation: 8, indicatorColor: accent.withOpacity(.12),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(fontSize: 11, fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500, color: states.contains(WidgetState.selected) ? accent : muted)),
+      ),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14))),
+      useMaterial3: true,
+    ),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.0)),
+      child: child ?? const SizedBox.shrink(),
+    ),
     home: const AuthGate());
 }
 
@@ -192,17 +218,17 @@ class _HomePageState extends State<HomePage>{
   if(can('sales')){pages.add(const SalesPage());nav.add(const NavigationDestination(icon:Icon(Icons.point_of_sale),label:'Satış'));}
   if(can('products')){pages.add(const ProductsPage());nav.add(const NavigationDestination(icon:Icon(Icons.inventory_2_outlined),label:'Ürünler'));}
   if(can('stock')){pages.add(const StockPage());nav.add(const NavigationDestination(icon:Icon(Icons.warehouse_outlined),label:'Stok'));}
-  pages.add(MorePage(admin:admin,canCustomers:can('customers'),canReports:can('reports'),canCash:can('cash'),canExpenses:can('expenses'),canAttendance:can('attendance')));
+  pages.add(MorePage(admin:admin,canCustomers:can('customers'),canReports:can('reports'),canStock:can('stock'),canCash:can('cash'),canExpenses:can('expenses'),canAttendance:can('attendance')));
   nav.add(const NavigationDestination(icon:Icon(Icons.grid_view),label:'Diğer'));
   final selected=index.clamp(0,pages.length-1);
-  return Scaffold(appBar:AppBar(title:Text((widget.business['businessName']??'İşletmem').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),actions:[Padding(padding:const EdgeInsets.only(right:8),child:Center(child:Text(widget.profile['name']??'Kullanıcı',style:const TextStyle(color:muted)))),IconButton(tooltip:'Kilitle',onPressed:lockApp,icon:const Icon(Icons.lock_outline))]),body:IndexedStack(index:selected,children:pages),bottomNavigationBar:NavigationBar(selectedIndex:selected,onDestinationSelected:(v)=>setState(()=>index=v),destinations:nav));
+  return Scaffold(appBar:AppBar(title:Text((widget.business['businessName']??'İşletmem').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),actions:[Padding(padding:const EdgeInsets.only(right:8),child:Center(child:Text(widget.profile['name']??'Kullanıcı',style:const TextStyle(color:muted)))),IconButton(tooltip:'Kilitle',onPressed:lockApp,icon:const Icon(Icons.lock_outline)),IconButton(tooltip:'Çıkış yap / işletme değiştir',onPressed:()async{final ok=await confirm(context,'Hesaptan çıkış','Mevcut hesaptan çıkıp başka işletme hesabıyla giriş yapmak istiyor musunuz?');if(ok){localLocked.value=false;final prefs=await SharedPreferences.getInstance();await prefs.setBool('local_app_locked',false);await auth.signOut();}},icon:const Icon(Icons.logout))]),body:IndexedStack(index:selected,children:pages),bottomNavigationBar:NavigationBar(selectedIndex:selected,onDestinationSelected:(v)=>setState(()=>index=v),destinations:nav));
  }
 }
 class MorePage extends StatelessWidget{
- final bool admin,canCustomers,canReports,canCash,canExpenses,canAttendance;
- const MorePage({super.key,required this.admin,required this.canCustomers,required this.canReports,this.canCash=false,this.canExpenses=false,this.canAttendance=false});
+ final bool admin,canCustomers,canReports,canStock,canCash,canExpenses,canAttendance;
+ const MorePage({super.key,required this.admin,required this.canCustomers,required this.canReports,this.canStock=false,this.canCash=false,this.canExpenses=false,this.canAttendance=false});
  Widget item(BuildContext context,IconData icon,String title,String subtitle,Widget page)=>Card(child:ListTile(leading:Icon(icon,color:accent),title:Text(title),subtitle:Text(subtitle),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page))));
- @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(14),children:[
+ @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(16,16,16,24),children:[
  const Text('İŞLETME YÖNETİMİ',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
  if(canExpenses)item(context,Icons.account_balance_wallet_outlined,'Gelir – gider','Gelirleri, giderleri ve net sonucu takip et',const IncomeExpensePage()),
  if(canCash)item(context,Icons.point_of_sale,'Kasa yönetimi','Nakit ve kart kasa hareketleri',const CashPage()),
@@ -347,7 +373,15 @@ Future<void> chooseCustomer()async{final c=await showModalBottomSheet<Map<String
 @override Widget build(BuildContext context)=>Column(children:[Padding(padding:const EdgeInsets.fromLTRB(12,12,12,6),child:Row(children:[Expanded(child:TextField(controller:search,onChanged:(v)=>setState(()=>term=v.trim().toLowerCase()),decoration:const InputDecoration(hintText:'Ürün adı veya barkod',prefixIcon:Icon(Icons.search)))),const SizedBox(width:8),IconButton.filled(onPressed:()async{final c=await scanBarcode(context);if(c!=null&&mounted){final found=await tenantCollection('products').where('barcode',isEqualTo:c).limit(1).get(const GetOptions(source:Source.cache));if(found.docs.isNotEmpty){addProduct(found.docs.first);search.clear();setState(()=>term='');}else{search.text=c;setState(()=>term=c.toLowerCase());showMsg(context,'Bu barkodla kayıtlı ürün bulunamadı.');}}},icon:const Icon(Icons.qr_code_scanner))])),if(term.isNotEmpty)SizedBox(height:150,child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('products').snapshots(),builder:(c,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());final docs=s.data!.docs.where((d){final x=d.data();return (x['name']??'').toString().toLowerCase().contains(term)||(x['barcode']??'').toString().contains(term);}).toList();return ListView(children:docs.map((d)=>ListTile(title:Text(d.data()['name']??''),subtitle:Text('Stok ${d.data()['stock']??0}'),trailing:Text('${d.data()['price']??0} ₺'),onTap:(){addProduct(d);search.clear();setState(()=>term='');})).toList());})),Expanded(child:cart.isEmpty?const Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.shopping_cart_outlined,size:58,color:muted),SizedBox(height:8),Text('Satış için barkod okutun veya ürün arayın',style:TextStyle(color:muted))])):ListView(padding:const EdgeInsets.symmetric(horizontal:12),children:cart.values.map((l)=>Card(child:ListTile(title:Text(l.name),subtitle:Text('${l.price.toStringAsFixed(2)} ₺ × ${l.qty}'),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>setState(()=>l.qty=max(1,l.qty-1)),icon:const Icon(Icons.remove_circle_outline)),Text('${l.qty}'),IconButton(onPressed:()=>setState(()=>l.qty++),icon:const Icon(Icons.add_circle_outline)),IconButton(onPressed:()=>setState(()=>cart.remove(l.id)),icon:const Icon(Icons.delete_outline,color:Colors.redAccent))])))).toList())),Container(padding:const EdgeInsets.fromLTRB(14,10,14,14),decoration:const BoxDecoration(color:panel,borderRadius:BorderRadius.vertical(top:Radius.circular(20))),child:Column(children:[Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('TOPLAM',style:TextStyle(color:muted,fontWeight:FontWeight.bold)),Text('${total.toStringAsFixed(2)} ₺',style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:Color(0xFF71D7A2)))]),const SizedBox(height:8),if(payment=='Veresiye')Row(children:[Expanded(child:Text(customerName??'Müşteri seçilmedi',maxLines:1,overflow:TextOverflow.ellipsis)),TextButton(onPressed:chooseCustomer,child:const Text('Müşteri seç'))]),Row(children:['Nakit','Kart','Veresiye'].map((p)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:ChoiceChip(label:Center(child:Text(p)),selected:payment==p,onSelected:(_)=>setState(()=>payment=p),showCheckmark:false)))).toList()),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||cart.isEmpty?null:checkout,icon:busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.check_circle_outline),label:Text(busy?'İşleniyor...':'SATIŞI TAMAMLA'),style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:15))))]))]);}
 class CartLine{final String id,name,barcode;final double price,costPrice;final int stock;int qty;CartLine({required this.id,required this.name,required this.barcode,required this.price,required this.costPrice,required this.stock,required this.qty});}
 
-class CustomerPicker extends StatelessWidget{const CustomerPicker({super.key});@override Widget build(BuildContext context)=>SafeArea(child: SizedBox(height:MediaQuery.of(context).size.height*.72,child:Column(children:[const Padding(padding:EdgeInsets.all(16),child:Text('Veresiye müşterisi seç',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('customers').orderBy('name').snapshots(),builder:(c,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());return ListView(children:s.data!.docs.map((d){final x=d.data();return ListTile(title:Text(x['name']??''),subtitle:Text(x['phone']??''),trailing:Text('${((x['balance'] as num?)??0).toStringAsFixed(2)} ₺'),onTap:()=>Navigator.pop(context,<String,String>{'id':d.id,'name':(x['name']??'').toString()}));}).toList());}))])));}
+class CustomerPicker extends StatefulWidget{const CustomerPicker({super.key});@override State<CustomerPicker> createState()=>_CustomerPickerState();}
+class _CustomerPickerState extends State<CustomerPicker>{
+ Future<void> addCustomer()async{
+  final name=TextEditingController(),phone=TextEditingController(),address=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Yeni cari ekle'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,decoration:const InputDecoration(labelText:'Müşteri adı / unvan *')),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefon')),TextField(controller:address,decoration:const InputDecoration(labelText:'Adres'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('İptal')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Kaydet'))]));
+  if(ok==true&&name.text.trim().isNotEmpty){final ref=await tenantCollection('customers').add({'name':name.text.trim(),'phone':phone.text.trim(),'address':address.text.trim(),'balance':0.0,'createdAt':FieldValue.serverTimestamp()});if(mounted)Navigator.pop(context,<String,String>{'id':ref.id,'name':name.text.trim()});}
+ }
+ @override Widget build(BuildContext context)=>SafeArea(child:SizedBox(height:MediaQuery.of(context).size.height*.78,child:Column(children:[Padding(padding:const EdgeInsets.all(12),child:Row(children:[const Expanded(child:Text('Veresiye müşterisi seç',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),),FilledButton.icon(onPressed:addCustomer,icon:const Icon(Icons.person_add),label:const Text('Yeni cari'))])),Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('customers').orderBy('name').snapshots(),builder:(c,s){if(s.hasError)return Center(child:Text('Cari listesi alınamadı: ${s.error}'));if(!s.hasData)return const Center(child:CircularProgressIndicator());return ListView(children:s.data!.docs.map((d){final x=d.data();return ListTile(leading:const Icon(Icons.person_outline),title:Text(x['name']??''),subtitle:Text(x['phone']??''),trailing:Text('${((x['balance'] as num?)??0).toStringAsFixed(2)} ₺'),onTap:()=>Navigator.pop(context,<String,String>{'id':d.id,'name':(x['name']??'').toString()}));}).toList());}))])));}
+
 
 class CustomersPage extends StatelessWidget {
   const CustomersPage({super.key});
@@ -502,6 +536,7 @@ class _ReportsPageState extends State<ReportsPage> {
           }
         }
       }
+      final marginPercent = revenue > 0 ? (profit / revenue) * 100 : 0.0;
       final top = units.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
       return ListView(
         padding: const EdgeInsets.all(14),
@@ -525,6 +560,7 @@ class _ReportsPageState extends State<ReportsPage> {
               MetricCard('Kart', card, '₺', Icons.credit_card),
               MetricCard('Veresiye', credit, '₺', Icons.account_balance_wallet),
               MetricCard('Brüt kâr', profit, '₺', Icons.insights),
+              MetricCard('Kâr marjı', marginPercent, '%', Icons.percent),
             ],
           ),
           const SizedBox(height: 18),
@@ -573,13 +609,36 @@ class _ReportsPageState extends State<ReportsPage> {
             onPressed: () => exportSalesExcel(period, sales),
             icon: const Icon(Icons.table_view), label: const Text('SATIŞLARI EXCEL OLARAK PAYLAŞ'),
           ),
+          const SizedBox(height:8),
+          FilledButton.tonalIcon(
+            onPressed: () => exportOperationalPdf(period, sales),
+            icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('STOK, ALIŞ VE CARİ RAPORLARINI PDF AKTAR'),
+          ),
+          const SizedBox(height:8),
+          OutlinedButton.icon(
+            onPressed: () => exportOperationalExcel(period, sales),
+            icon: const Icon(Icons.table_chart_outlined), label: const Text('TÜM RAPORLARI EXCEL AKTAR'),
+          ),
         ],
       );
     },
   );
 }
 
-class MetricCard extends StatelessWidget{final String label,suffix;final double value;final IconData icon;const MetricCard(this.label,this.value,this.suffix,this.icon,{super.key});@override Widget build(BuildContext context)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Icon(icon,color:accent),Text(label,style:const TextStyle(color:muted,fontSize:12)),Text('${value.toStringAsFixed(2)}$suffix',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900))])));}
+class MetricCard extends StatelessWidget {
+ final String label, suffix; final double value; final IconData icon;
+ const MetricCard(this.label, this.value, this.suffix, this.icon, {super.key});
+ @override Widget build(BuildContext context) => Card(
+  child: Padding(padding: const EdgeInsets.all(15), child: Column(
+   crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween,
+   children: [
+    Container(width: 36, height: 36, decoration: BoxDecoration(color: accent.withOpacity(.10), borderRadius: BorderRadius.circular(11)), child: Icon(icon, color: accent, size: 20)),
+    const SizedBox(height: 10), Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w600)),
+    const SizedBox(height: 5), Text('${value.toStringAsFixed(2)}$suffix', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: navy, fontSize: 18, fontWeight: FontWeight.w900)),
+   ],
+  )),
+ );
+}
 Widget sectionTitle(String s)=>Padding(padding:const EdgeInsets.only(bottom:6),child:Text(s,style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)));
 
 String latin(String s)=>s.replaceAll('ç','c').replaceAll('Ç','C').replaceAll('ğ','g').replaceAll('Ğ','G').replaceAll('ı','i').replaceAll('İ','I').replaceAll('ö','o').replaceAll('Ö','O').replaceAll('ş','s').replaceAll('Ş','S').replaceAll('ü','u').replaceAll('Ü','U');
@@ -590,6 +649,35 @@ Future<void> exportCustomerPdf(String id,Map<String,dynamic> customer)async{fina
 
 
 // Yeni modüller, mevcut businesses/{businessId} tenant yapısının alt koleksiyonlarını kullanır.
+
+Future<void> exportOperationalPdf(String period,List<QueryDocumentSnapshot<Map<String,dynamic>>> sales)async{
+ final products=await tenantCollection('products').get();final purchases=await tenantCollection('purchases').orderBy('createdAt',descending:true).limit(500).get();final customers=await tenantCollection('customers').get();
+ final pdf=pw.Document();final stockRows=products.docs.map((d){final x=d.data();return [latin((x['name']??'').toString()),'${x['stock']??0}','${x['costPrice']??0}','${x['price']??0}'];}).toList();
+ final purchaseRows=purchases.docs.map((d){final x=d.data();return [latin((x['productName']??'').toString()),latin((x['supplier']??'').toString()),'${x['quantity']??0}','${x['costPrice']??0}','${x['lineTotal']??0}'];}).toList();
+ final debtRows=customers.docs.where((d)=>((d.data()['balance'] as num?)??0)>0).map((d){final x=d.data();return [latin((x['name']??'').toString()),'${x['phone']??''}','${x['balance']??0}'];}).toList();
+ pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,build:(c)=>[
+  pw.Header(level:0,child:pw.Text('ISLETMEM - $period RAPORLARI')),
+  pw.Paragraph(text:'Satis adedi: ${sales.length}'),
+  pw.Header(level:1,child:pw.Text('Stok ve maliyet raporu')),
+  pw.Table.fromTextArray(headers:['Urun','Stok','Alis fiyati','Satis fiyati'],data:stockRows),
+  pw.Header(level:1,child:pw.Text('Alis fisleri')),
+  pw.Table.fromTextArray(headers:['Urun','Tedarikci','Miktar','Birim alis','Toplam'],data:purchaseRows),
+  pw.Header(level:1,child:pw.Text('Acik cari hesaplar')),
+  pw.Table.fromTextArray(headers:['Musteri','Telefon','Bakiye'],data:debtRows),
+ ]));
+ await sharePdf('Isletmem_Tum_Raporlar.pdf',pdf);
+}
+Future<void> exportOperationalExcel(String period,List<QueryDocumentSnapshot<Map<String,dynamic>>> sales)async{
+ final products=await tenantCollection('products').get();final purchases=await tenantCollection('purchases').get();final customers=await tenantCollection('customers').get();
+ final book=xls.Excel.createExcel();final sh=book['Stok'];sh.appendRow([xls.TextCellValue('Ürün'),xls.TextCellValue('Barkod'),xls.TextCellValue('Stok'),xls.TextCellValue('Alış fiyatı'),xls.TextCellValue('Satış fiyatı')]);
+ for(final d in products.docs){final x=d.data();sh.appendRow([xls.TextCellValue('${x['name']??''}'),xls.TextCellValue('${x['barcode']??''}'),xls.DoubleCellValue(((x['stock'] as num?)??0).toDouble()),xls.DoubleCellValue(((x['costPrice'] as num?)??0).toDouble()),xls.DoubleCellValue(((x['price'] as num?)??0).toDouble())]);}
+ final buy=book['Alışlar'];buy.appendRow([xls.TextCellValue('Tarih'),xls.TextCellValue('Tedarikçi'),xls.TextCellValue('Fatura'),xls.TextCellValue('Ürün'),xls.TextCellValue('Miktar'),xls.TextCellValue('Alış fiyatı'),xls.TextCellValue('Toplam')]);
+ for(final d in purchases.docs){final x=d.data();buy.appendRow([xls.TextCellValue(dateText(x['createdAt'])),xls.TextCellValue('${x['supplier']??''}'),xls.TextCellValue('${x['invoiceNo']??''}'),xls.TextCellValue('${x['productName']??''}'),xls.DoubleCellValue(((x['quantity'] as num?)??0).toDouble()),xls.DoubleCellValue(((x['costPrice'] as num?)??0).toDouble()),xls.DoubleCellValue(((x['lineTotal'] as num?)??0).toDouble())]);}
+ final cust=book['Cariler'];cust.appendRow([xls.TextCellValue('Müşteri'),xls.TextCellValue('Telefon'),xls.TextCellValue('Bakiye')]);
+ for(final d in customers.docs){final x=d.data();cust.appendRow([xls.TextCellValue('${x['name']??''}'),xls.TextCellValue('${x['phone']??''}'),xls.DoubleCellValue(((x['balance'] as num?)??0).toDouble())]);}
+ final bytes=book.encode();if(bytes==null)return;await Share.shareXFiles([XFile.fromData(Uint8List.fromList(bytes),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',name:'Isletmem_Tum_Raporlar.xlsx')],text:'İşletmem $period tüm raporlar');
+}
+
 class DashboardPage extends StatelessWidget{
  const DashboardPage({super.key});
  @override Widget build(BuildContext context)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
@@ -607,7 +695,7 @@ class DashboardPage extends StatelessWidget{
      double income=0,expense=0;
      for(final d in cashSnap.data?.docs??[]){final x=d.data();final t=x['createdAt'];if(t is Timestamp&&t.toDate().year==now.year&&t.toDate().month==now.month){final amount=(x['amount'] as num?)?.toDouble()??0;if(x['type']=='income')income+=amount;if(x['type']=='expense')expense+=amount;}}
      return ListView(padding:const EdgeInsets.all(14),children:[
-      Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF244A78),Color(0xFF172943)]),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('İŞLETMENİZİN BUGÜNKÜ DURUMU',style:TextStyle(color:Colors.white70,fontSize:12,fontWeight:FontWeight.bold)),const SizedBox(height:8),Text('₺${revenue.toStringAsFixed(2)}',style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900,color:Colors.white)),Text('${today.length} satış işlemi',style:const TextStyle(color:Colors.white70))])),
+      Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF087F8C),Color(0xFF145A70)]),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('BUGÜNÜN ÖZETİ',style:TextStyle(color:Colors.white70,fontSize:12,fontWeight:FontWeight.bold,letterSpacing:.8)),const SizedBox(height:8),Text('₺${revenue.toStringAsFixed(2)}',style:const TextStyle(fontSize:32,fontWeight:FontWeight.w900,color:Colors.white,letterSpacing:-.5)),Text('${today.length} satış işlemi',style:const TextStyle(color:Colors.white70))])),
       const SizedBox(height:12),
       GridView.count(crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:1.55,children:[
        MetricCard('Bugünkü brüt kâr',profit,' ₺',Icons.trending_up),
@@ -671,6 +759,60 @@ Future<void> exportSalesExcel(String period,List<QueryDocumentSnapshot<Map<Strin
  final book=xls.Excel.createExcel();final sheet=book['Satışlar'];sheet.appendRow([xls.TextCellValue('Tarih'),xls.TextCellValue('Ödeme'),xls.TextCellValue('Toplam (TL)'),xls.TextCellValue('Ürünler')]);
  for(final d in sales){final x=d.data();final items=(x['items'] as List? ??[]).map((it)=>it is Map?'${it['name']} x${it['quantity']}':'').join(', ');sheet.appendRow([xls.TextCellValue(dateText(x['createdAt'])),xls.TextCellValue((x['paymentType']??'').toString()),xls.DoubleCellValue(((x['total'] as num?)??0).toDouble()),xls.TextCellValue(items)]);}
  final bytes=book.encode();if(bytes==null)return;await Share.shareXFiles([XFile.fromData(Uint8List.fromList(bytes),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',name:'Isletmem_Satis_Raporu.xlsx')],text:'İşletmem $period satış raporu');
+}
+
+
+class PurchasePage extends StatefulWidget{const PurchasePage({super.key});@override State<PurchasePage> createState()=>_PurchasePageState();}
+class _PurchasePageState extends State<PurchasePage>{
+ final supplier=TextEditingController(),invoiceNo=TextEditingController(),note=TextEditingController();
+ final qty=TextEditingController(text:'1'),cost=TextEditingController(),sale=TextEditingController();
+ String? productId;String productName='';bool busy=false;
+ Future<void> savePurchase(List<QueryDocumentSnapshot<Map<String,dynamic>>> products)async{
+  final q=double.tryParse(qty.text.replaceAll(',','.'));final c=double.tryParse(cost.text.replaceAll(',','.'));final p=double.tryParse(sale.text.replaceAll(',','.'));
+  if(supplier.text.trim().isEmpty||productId==null||q==null||q<=0||c==null||c<0||p==null||p<0){showMsg(context,'Tedarikçi, ürün, miktar, alış ve satış fiyatını kontrol edin.');return;}
+  setState(()=>busy=true);
+  try{
+   final product=products.firstWhere((d)=>d.id==productId);final old=product.data();final ref=tenantCollection('products').doc(productId);
+   final batch=db.batch();
+   batch.update(ref,{'stock':((old['stock'] as num?)?.toDouble()??0)+q,'costPrice':c,'price':p,'updatedAt':FieldValue.serverTimestamp()});
+   final purchase=tenantCollection('purchases').doc();
+   batch.set(purchase,{'supplier':supplier.text.trim(),'invoiceNo':invoiceNo.text.trim(),'productId':productId,'productName':productName,'quantity':q,'costPrice':c,'salePrice':p,'lineTotal':q*c,'note':note.text.trim(),'createdAt':FieldValue.serverTimestamp(),'createdBy':auth.currentUser?.uid});
+   batch.set(tenantCollection('stock_movements').doc(),{'type':'purchase','productId':productId,'productName':productName,'quantity':q,'unitCost':c,'note':'Alış ${invoiceNo.text.trim()}','createdAt':FieldValue.serverTimestamp()});
+   await batch.commit();if(mounted){showMsg(context,'Alış fişi kaydedildi, stok ve maliyet güncellendi.');supplier.clear();invoiceNo.clear();qty.text='1';cost.clear();sale.clear();note.clear();setState(()=>productId=null);}
+  }catch(e){showMsg(context,'Alış kaydedilemedi: $e');}finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Alış fişi / faturası')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('products').orderBy('name').snapshots(),builder:(context,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());final products=s.data!.docs;return ListView(padding:const EdgeInsets.all(16),children:[
+  const Text('TEDARİKÇİ VE FATURA',style:TextStyle(fontWeight:FontWeight.bold,color:accent)),const SizedBox(height:10),
+  TextField(controller:supplier,decoration:const InputDecoration(labelText:'Toptancı / tedarikçi adı *')),
+  const SizedBox(height:10),TextField(controller:invoiceNo,decoration:const InputDecoration(labelText:'Fatura / fiş numarası')),
+  const SizedBox(height:18),const Text('ÜRÜN VE FİYAT BİLGİSİ',style:TextStyle(fontWeight:FontWeight.bold,color:accent)),
+  const SizedBox(height:10),DropdownButtonFormField<String>(value:productId,decoration:const InputDecoration(labelText:'Ürün seç *'),items:products.map((d)=>DropdownMenuItem(value:d.id,child:Text(d.data()['name']??'Ürün',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v){setState(()=>productId=v);final d=products.where((x)=>x.id==v);if(d.isNotEmpty){productName=d.first.data()['name']??'';cost.text='${d.first.data()['costPrice']??''}';sale.text='${d.first.data()['price']??''}';}}),
+  const SizedBox(height:10),TextField(controller:qty,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Alınan miktar *')),
+  const SizedBox(height:10),TextField(controller:cost,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Birim alış fiyatı (₺) *')),
+  const SizedBox(height:10),TextField(controller:sale,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Güncel satış fiyatı (₺) *')),
+  const SizedBox(height:10),TextField(controller:note,decoration:const InputDecoration(labelText:'Açıklama')),
+  const SizedBox(height:18),FilledButton.icon(onPressed:busy?null:()=>savePurchase(products),icon:const Icon(Icons.save),label:Text(busy?'Kaydediliyor...':'ALIŞ FİŞİNİ KAYDET')),
+  const SizedBox(height:22),const Text('SON ALIŞLAR',style:TextStyle(fontWeight:FontWeight.bold,color:accent)),
+  StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('purchases').orderBy('createdAt',descending:true).limit(30).snapshots(),builder:(c,p){if(!p.hasData)return const LinearProgressIndicator();return Column(children:p.data!.docs.map((d){final x=d.data();return Card(child:ListTile(title:Text(x['productName']??''),subtitle:Text('${x['supplier']??''} • ${x['quantity']??0} adet • Alış: ${x['costPrice']??0} ₺'),trailing:Text('${((x['lineTotal'] as num?)??0).toStringAsFixed(2)} ₺')));}).toList());})
+ ]);}));
+ }
+}
+
+class StockCountPage extends StatefulWidget{const StockCountPage({super.key});@override State<StockCountPage> createState()=>_StockCountPageState();}
+class _StockCountPageState extends State<StockCountPage>{
+ final Map<String,TextEditingController> counts={};bool busy=false;
+ @override void dispose(){for(final c in counts.values){c.dispose();}super.dispose();}
+ Future<void> saveCounts(List<QueryDocumentSnapshot<Map<String,dynamic>>> docs)async{
+  setState(()=>busy=true);try{final batch=db.batch();int changed=0;
+   for(final d in docs){final c=counts[d.id];if(c==null||c.text.trim().isEmpty)continue;final actual=double.tryParse(c.text.replaceAll(',','.'));if(actual==null||actual<0)continue;final old=(d.data()['stock'] as num?)?.toDouble()??0;if(actual==old)continue;
+    batch.update(tenantCollection('products').doc(d.id),{'stock':actual,'updatedAt':FieldValue.serverTimestamp()});
+    batch.set(tenantCollection('stock_movements').doc(),{'type':'count_adjustment','productId':d.id,'productName':d.data()['name']??'','previousStock':old,'quantity':actual-old,'countedStock':actual,'createdAt':FieldValue.serverTimestamp()});changed++;
+   }
+   if(changed>0)await batch.commit();if(mounted)showMsg(context,'Sayım tamamlandı. $changed ürünün stoğu güncellendi.');
+  }catch(e){showMsg(context,'Sayım kaydedilemedi: $e');}finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Stok sayımı')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('products').orderBy('name').snapshots(),builder:(context,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());final docs=s.data!.docs;return Column(children:[const Padding(padding:EdgeInsets.all(12),child:Text('Raf ve depodaki gerçek miktarı girin. Boş bırakılan ürünler değişmeden kalır.',style:TextStyle(color:muted))),Expanded(child:ListView.builder(itemCount:docs.length,itemBuilder:(c,i){final d=docs[i];final x=d.data();final ctl=counts.putIfAbsent(d.id,()=>TextEditingController(text:'${x['stock']??0}'));return Card(child:ListTile(title:Text(x['name']??''),subtitle:Text('Sistem stoğu: ${x['stock']??0}'),trailing:SizedBox(width:105,child:TextField(controller:ctl,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Sayım',isDense:true))));})),Padding(padding:const EdgeInsets.all(12),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:()=>saveCounts(docs),icon:const Icon(Icons.fact_check),label:Text(busy?'Kaydediliyor...':'SAYIMI KAYDET'))))]);}));
+ }
 }
 
 class PlatformCenterPage extends StatelessWidget {
@@ -743,7 +885,7 @@ class CreateUserPage extends StatefulWidget{const CreateUserPage({super.key});@o
 class _CreateUserPageState extends State<CreateUserPage>{final name=TextEditingController(),email=TextEditingController(),pass=TextEditingController();bool busy=false;Future<void> create()async{if(name.text.trim().isEmpty||email.text.trim().isEmpty||pass.text.length<6){showMsg(context,'Ad, e-posta ve en az 6 karakterli şifre girin.');return;}setState(()=>busy=true);try{final secondary=await Firebase.initializeApp(name:'secondary-auth-${DateTime.now().millisecondsSinceEpoch}',options:Firebase.app().options);final a=FirebaseAuth.instanceFor(app:secondary);final cred=await a.createUserWithEmailAndPassword(email:email.text.trim(),password:pass.text);await db.collection('users').doc(cred.user!.uid).set({'name':name.text.trim(),'email':email.text.trim(),'role':'staff','businessId':activeBusinessId,'active':true,'permissions':{'products':false,'stock':false,'sales':false,'customers':false,'reports':false,'cash':false,'expenses':false,'attendance':false},'createdAt':FieldValue.serverTimestamp()});await a.signOut();await secondary.delete();if(mounted)Navigator.pop(context);}on FirebaseAuthException catch(e){showMsg(context,authMessage(e));}catch(e){showMsg(context,'Personel oluşturulamadı: $e');}finally{if(mounted)setState(()=>busy=false);}}
 @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Yeni personel')),body:ListView(padding:const EdgeInsets.all(16),children:[TextField(controller:name,decoration:const InputDecoration(labelText:'Ad soyad')),const SizedBox(height:12),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-posta')),const SizedBox(height:12),TextField(controller:pass,obscureText:true,decoration:const InputDecoration(labelText:'Geçici şifre (en az 6 karakter)')),const SizedBox(height:20),FilledButton(onPressed:busy?null:create,child:busy?const CircularProgressIndicator():const Text('PERSONEL OLUŞTUR'))]));}
 class EditUserPage extends StatefulWidget{final String id;final Map<String,dynamic> data;const EditUserPage({super.key,required this.id,required this.data});@override State<EditUserPage> createState()=>_EditUserPageState();}
-class _EditUserPageState extends State<EditUserPage>{late bool active;late Map<String,bool> perms;final labels={'products':'Ürün ekleme / düzenleme','stock':'Stok girişi ve çıkışı','sales':'Satış yapma','customers':'Cari hesapları görüntüleme / ödeme alma','reports':'Raporları görüntüleme','cash':'Kasa yönetimi','expenses':'Gelir-gider yönetimi','attendance':'Personel devam kayıtları'};@override void initState(){super.initState();active=widget.data['active']!=false;final p=widget.data['permissions'] as Map? ?? {};perms={for(final k in labels.keys)k:p[k]==true};}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Personel yetkileri')),body:ListView(padding:const EdgeInsets.all(16),children:[Text(widget.data['name']??'',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),Text(widget.data['email']??'',style:const TextStyle(color:muted)),const SizedBox(height:16),SwitchListTile(value:active,onChanged:(v)=>setState(()=>active=v),title:const Text('Hesap aktif')),const Divider(),...labels.entries.map((e)=>SwitchListTile(value:perms[e.key]??false,onChanged:(v)=>setState(()=>perms[e.key]=v),title:Text(e.value))),const SizedBox(height:20),FilledButton(onPressed:()async{try{await db.collection('users').doc(widget.id).update({'active':active,'permissions':perms});if(context.mounted)Navigator.pop(context);}catch(e){showMsg(context,'Yetkiler kaydedilemedi: $e');}},child:const Text('YETKİLERİ KAYDET'))]));}
+class _EditUserPageState extends State<EditUserPage>{late bool active;late Map<String,bool> perms;final labels={'products':'Ürün ekleme / düzenleme','stock':'Stok girişi ve çıkışı','sales':'Satış yapma','customers':'Cari hesapları görüntüleme / ödeme alma','reports':'Raporları görüntüleme','cash':'Kasa yönetimi','expenses':'Gelir-gider yönetimi','attendance':'Personel devam kayıtları'};@override void initState(){super.initState();active=widget.data['active']!=false;final p=widget.data['permissions'] as Map? ?? {};perms={for(final k in labels.keys)k:p[k]==true};}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Personel yetkileri'),actions:[IconButton(tooltip:'Personeli sil',icon:const Icon(Icons.delete_forever,color:Colors.redAccent),onPressed:()async{final ok=await confirm(context,'Personeli sil','${widget.data['name']??'Bu personel'} hesabının işletme erişimi kaldırılacak. Devam edilsin mi?');if(ok){await db.collection('users').doc(widget.id).delete();if(context.mounted)Navigator.pop(context);}})]),body:ListView(padding:const EdgeInsets.all(16),children:[Text(widget.data['name']??'',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),Text(widget.data['email']??'',style:const TextStyle(color:muted)),const SizedBox(height:16),SwitchListTile(value:active,onChanged:(v)=>setState(()=>active=v),title:const Text('Hesap aktif')),const Divider(),...labels.entries.map((e)=>SwitchListTile(value:perms[e.key]??false,onChanged:(v)=>setState(()=>perms[e.key]=v),title:Text(e.value))),const SizedBox(height:20),FilledButton(onPressed:()async{try{await db.collection('users').doc(widget.id).update({'active':active,'permissions':perms});if(context.mounted)Navigator.pop(context);}catch(e){showMsg(context,'Yetkiler kaydedilemedi: $e');}},child:const Text('YETKİLERİ KAYDET'))]));}
 
 String dateText(dynamic v){if(v is Timestamp){final d=v.toDate();return '${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}.${d.year} ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';}return '-';}
 Future<bool> confirm(BuildContext c,String title,String msg)async=>(await showDialog<bool>(context:c,builder:(x)=>AlertDialog(title:Text(title),content:Text(msg),actions:[TextButton(onPressed:()=>Navigator.pop(x,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(x,true),child:const Text('Onayla'))])))??false;

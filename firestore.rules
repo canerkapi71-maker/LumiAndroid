@@ -50,11 +50,20 @@ service cloud.firestore {
       match /products/{productId} {
         allow read: if tenantUser(businessId);
         allow create, delete: if allowed(businessId, 'products');
-        allow update: if allowed(businessId, 'products') || ((allowed(businessId, 'stock') || allowed(businessId, 'sales')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock','updatedAt']));
+        allow update: if allowed(businessId, 'products')
+          || ((allowed(businessId, 'stock') || allowed(businessId, 'sales'))
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock','updatedAt']))
+          || (allowed(businessId, 'stock')
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock','costPrice','price','updatedAt']));
       }
       match /stock_movements/{movementId} {
         allow read: if allowed(businessId, 'stock') || allowed(businessId, 'reports');
         allow create: if allowed(businessId, 'stock') || allowed(businessId, 'sales');
+        allow update, delete: if tenantAdmin(businessId);
+      }
+      match /purchases/{purchaseId} {
+        allow read: if allowed(businessId, 'stock') || allowed(businessId, 'reports');
+        allow create: if allowed(businessId, 'stock');
         allow update, delete: if tenantAdmin(businessId);
       }
       match /sales/{saleId} {
@@ -64,7 +73,7 @@ service cloud.firestore {
       }
       match /customers/{customerId} {
         allow read: if allowed(businessId, 'customers') || allowed(businessId, 'sales') || allowed(businessId, 'reports');
-        allow create, delete: if allowed(businessId, 'customers');
+        allow create, delete: if allowed(businessId, 'customers') || allowed(businessId, 'sales');
         allow update: if allowed(businessId, 'customers') || (allowed(businessId, 'sales') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','updatedAt']));
       }
       match /customer_transactions/{transactionId} {
