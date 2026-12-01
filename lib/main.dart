@@ -88,7 +88,7 @@ class _HomePageState extends State<HomePage>{int index=0; bool get admin=>widget
  if(can('stock')){pages.add(const StockPage());nav.add(const NavigationDestination(icon:Icon(Icons.warehouse_outlined),label:'Stok'));}
  pages.add(MorePage(admin:admin,canCustomers:can('customers'),canReports:can('reports')));nav.add(const NavigationDestination(icon:Icon(Icons.grid_view),label:'Diğer'));
  final selected=index.clamp(0,pages.length-1);return Scaffold(appBar:AppBar(title:Text((widget.business['businessName']??'İşletmem').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),actions:[Padding(padding:const EdgeInsets.only(right:8),child:Center(child:Text(widget.profile['name']??'Kullanıcı',style:const TextStyle(color:muted)))),IconButton(tooltip:'Çıkış yap',onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout))]),body:IndexedStack(index:selected,children:pages),bottomNavigationBar:NavigationBar(selectedIndex:selected,onDestinationSelected:(v)=>setState(()=>index=v),destinations:nav));}}
-class MorePage extends StatelessWidget{final bool admin,canCustomers,canReports;const MorePage({super.key,required this.admin,required this.canCustomers,required this.canReports});@override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(14),children:[const Text('DİĞER İŞLEMLER',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),if(canCustomers)Card(child:ListTile(leading:const Icon(Icons.people_alt_outlined,color:accent),title:const Text('Cari hesaplar'),subtitle:const Text('Müşteriler, borçlar ve tahsilatlar'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CustomersPage())))),if(canReports)Card(child:ListTile(leading:const Icon(Icons.analytics_outlined,color:accent),title:const Text('Raporlama merkezi'),subtitle:const Text('Satış, stok, en çok satılan ve cari raporları'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReportsPage())))),if(admin)Card(child:ListTile(leading:const Icon(Icons.manage_accounts_outlined,color:accent),title:const Text('Personel ve yetkiler'),subtitle:const Text('Personel hesabı aç ve izinleri düzenle'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const UsersPage()))))]);}
+class MorePage extends StatelessWidget{final bool admin,canCustomers,canReports;const MorePage({super.key,required this.admin,required this.canCustomers,required this.canReports});@override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(14),children:[const Text('DİĞER İŞLEMLER',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),if(canCustomers)Card(child:ListTile(leading:const Icon(Icons.people_alt_outlined,color:accent),title:const Text('Cari hesaplar'),subtitle:const Text('Müşteriler, borçlar ve tahsilatlar'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CustomersPage())))),if(canReports)Card(child:ListTile(leading:const Icon(Icons.analytics_outlined,color:accent),title:const Text('Raporlama merkezi'),subtitle:const Text('Satış, stok, en çok satılan ve cari raporları'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReportsPage())))),if(admin)Card(child:ListTile(leading:const Icon(Icons.manage_accounts_outlined,color:accent),title:const Text('Personel ve yetkiler'),subtitle:const Text('Personel hesabı aç ve izinleri düzenle'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const UsersPage())))),Card(child:ListTile(leading:const Icon(Icons.account_circle_outlined,color:accent),title:const Text('Hesap ve güvenlik'),subtitle:const Text('E-posta ve şifreni değiştir'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AccountSettingsPage()))))]);}
 
 class SearchPage extends StatefulWidget{const SearchPage({super.key});@override State<SearchPage> createState()=>_SearchPageState();}
 class _SearchPageState extends State<SearchPage>{final search=TextEditingController();String term='';@override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.all(16),child:Column(children:[Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF203B66),Color(0xFF172943)]),borderRadius:BorderRadius.circular(20)),child:const Row(children:[Icon(Icons.qr_code_scanner,size:38,color:accent),SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Ürün fiyatını hemen bul',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),SizedBox(height:4),Text('Barkod okut veya ürün adını yaz',style:TextStyle(color:muted,fontSize:12))]))])),const SizedBox(height:16),TextField(controller:search,onChanged:(v)=>setState(()=>term=v.trim()),decoration:InputDecoration(hintText:'Ürün adı veya barkod...',prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(onPressed:()async{final c=await scanBarcode(context);if(c!=null&&mounted){search.text=c;setState(()=>term=c);}},icon:const Icon(Icons.qr_code_scanner,color:accent)))),const SizedBox(height:12),Expanded(child:term.isEmpty?const Center(child:Text('Aramak için ürün adı veya barkod girin',style:TextStyle(color:muted))):StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('products').snapshots(),builder:(context,s){if(s.hasError)return Text('Arama hatası: ${s.error}');if(!s.hasData)return const Center(child:CircularProgressIndicator());final q=term.toLowerCase();final docs=s.data!.docs.where((d){final x=d.data();return (x['name']??'').toString().toLowerCase().contains(q)||(x['barcode']??'').toString().contains(q);}).toList();if(docs.isEmpty)return const Center(child:Text('Ürün bulunamadı.'));return ListView.separated(itemCount:docs.length,separatorBuilder:(_,__)=>const SizedBox(height:8),itemBuilder:(c,i)=>ProductTile(data:docs[i].data()));}))]));}
@@ -285,6 +285,44 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
 class CustomerDetailPage extends StatelessWidget{final String id;final Map<String,dynamic> data;const CustomerDetailPage({super.key,required this.id,required this.data});@override Widget build(BuildContext context){final bal=(data['balance'] as num?)?.toDouble()??0;return Scaffold(appBar:AppBar(title:Text(data['name']??'Cari hesap'),actions:[IconButton(tooltip:'Hesap ekstresi PDF paylaş',onPressed:()=>exportCustomerPdf(id,data),icon:const Icon(Icons.picture_as_pdf))]),body:Column(children:[Container(width:double.infinity,margin:const EdgeInsets.all(12),padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(18)),child:Column(children:[Text(data['name']??'',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),Text(data['phone']??'',style:const TextStyle(color:muted)),const SizedBox(height:8),const Text('GÜNCEL BORÇ',style:TextStyle(color:muted)),Text('${bal.toStringAsFixed(2)} ₺',style:TextStyle(fontSize:30,fontWeight:FontWeight.w900,color:bal>0?Colors.orangeAccent:Colors.greenAccent)),const SizedBox(height:10),FilledButton.icon(onPressed:()=>showPaymentDialog(context,id,data['name']??''),icon:const Icon(Icons.payments),label:const Text('ÖDEME AL'))])),const Padding(padding:EdgeInsets.all(12),child:Align(alignment:Alignment.centerLeft,child:Text('Hesap hareketleri',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)))),Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('customer_transactions').where('customerId',isEqualTo:id).snapshots(),builder:(c,s){if(s.hasError)return Center(child:Text('Hareketler yüklenemedi: ${s.error}'));if(!s.hasData)return const Center(child:CircularProgressIndicator());if(s.data!.docs.isEmpty)return const Center(child:Text('Hareket bulunmuyor.'));final movements=[...s.data!.docs]..sort((a,b){final at=a.data()['createdAt'];final bt=b.data()['createdAt'];if(at is Timestamp&&bt is Timestamp)return bt.compareTo(at);return 0;});return ListView(children:movements.map((d){final x=d.data(),isPayment=x['type']=='payment';final amount=(x['amount'] as num?)?.toDouble()??0;return ListTile(leading:Icon(isPayment?Icons.call_received:Icons.shopping_bag_outlined,color:isPayment?Colors.greenAccent:Colors.orangeAccent),title:Text(isPayment?'Ödeme alındı':'Veresiye satış'),subtitle:Text('${dateText(x['createdAt'])} • ${x['description']??''}'),trailing:Text('${isPayment?'-':'+'}${amount.toStringAsFixed(2)} ₺',style:TextStyle(color:isPayment?Colors.greenAccent:Colors.orangeAccent,fontWeight:FontWeight.bold)));}).toList());}))]));}}
 Future<void> showPaymentDialog(BuildContext context,String id,String name)async{final c=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text('$name • Ödeme al'),content:TextField(controller:c,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Alınan tutar (₺)')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('İptal')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Kaydet'))]));if(ok!=true)return;final amount=double.tryParse(c.text.replaceAll(',','.'));if(amount==null||amount<=0){showMsg(context,'Geçerli ödeme tutarı girin.');return;}try{await db.runTransaction((t)async{final ref=tenantCollection('customers').doc(id);final snap=await t.get(ref);final old=(snap.data()?['balance'] as num?)?.toDouble()??0;if(amount>old)throw Exception('Ödeme mevcut borçtan fazla olamaz.');t.update(ref,{'balance':old-amount,'updatedAt':FieldValue.serverTimestamp()});final tr=tenantCollection('customer_transactions').doc();t.set(tr,{'customerId':id,'customerName':name,'type':'payment','amount':amount,'description':'Cari ödeme','createdAt':FieldValue.serverTimestamp(),'userId':auth.currentUser!.uid});});showMsg(context,'Ödeme kaydedildi.');}catch(e){showMsg(context,'Ödeme kaydedilemedi: $e');}}
 
+class AccountSettingsPage extends StatefulWidget {
+  const AccountSettingsPage({super.key});
+  @override State<AccountSettingsPage> createState() => _AccountSettingsPageState();
+}
+class _AccountSettingsPageState extends State<AccountSettingsPage> {
+  final name = TextEditingController();
+  final email = TextEditingController();
+  final currentPassword = TextEditingController();
+  final newPassword = TextEditingController();
+  bool busy=false, hideCurrent=true, hideNew=true;
+  @override void initState(){super.initState(); email.text=auth.currentUser?.email??''; _loadName();}
+  Future<void> _loadName() async { final u=auth.currentUser; if(u==null)return; try { final d=await db.collection('users').doc(u.uid).get(); if(mounted) name.text=(d.data()?['name']??'').toString(); } catch (_) {} }
+  @override void dispose(){name.dispose();email.dispose();currentPassword.dispose();newPassword.dispose();super.dispose();}
+  Future<void> save() async {
+    final user=auth.currentUser; if(user==null)return;
+    if(currentPassword.text.isEmpty){showMsg(context,'Güvenlik için mevcut şifrenizi girin.');return;}
+    if(newPassword.text.isNotEmpty && newPassword.text.length<6){showMsg(context,'Yeni şifre en az 6 karakter olmalı.');return;}
+    if(email.text.trim().isEmpty || !email.text.contains('@')){showMsg(context,'Geçerli bir e-posta adresi girin.');return;}
+    setState(()=>busy=true);
+    try {
+      final credential=EmailAuthProvider.credential(email:user.email!,password:currentPassword.text);
+      await user.reauthenticateWithCredential(credential);
+      final newEmail=email.text.trim();
+      if(newEmail!=user.email){await user.updateEmail(newEmail);}
+      if(newPassword.text.isNotEmpty){await user.updatePassword(newPassword.text);}
+      final updates=<String,dynamic>{};
+      if(newEmail!=user.email) updates['email']=newEmail;
+      if(name.text.trim().isNotEmpty) updates['name']=name.text.trim();
+      if(updates.isNotEmpty) await db.collection('users').doc(user.uid).update(updates);
+      if(mounted) showMsg(context,newEmail!=user.email?'Doğrulama bağlantısı yeni e-posta adresinize gönderildi.':'Hesap bilgileriniz güncellendi.');
+      currentPassword.clear();newPassword.clear();
+    } on FirebaseAuthException catch(e){if(mounted)showMsg(context,authMessage(e));}
+      catch(e){if(mounted)showMsg(context,'Hesap güncellenemedi: $e');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Hesap ve güvenlik')),body:ListView(padding:const EdgeInsets.all(16),children:[const Text('Giriş bilgileri',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),const SizedBox(height:12),TextField(controller:name,decoration:const InputDecoration(labelText:'Ad soyad (isteğe bağlı)')),const SizedBox(height:10),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Yeni e-posta adresi')),const SizedBox(height:20),const Text('Şifre değişikliği',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),const SizedBox(height:10),TextField(controller:currentPassword,obscureText:hideCurrent,decoration:InputDecoration(labelText:'Mevcut şifre',suffixIcon:IconButton(onPressed:()=>setState(()=>hideCurrent=!hideCurrent),icon:Icon(hideCurrent?Icons.visibility:Icons.visibility_off)))),const SizedBox(height:10),TextField(controller:newPassword,obscureText:hideNew,decoration:InputDecoration(labelText:'Yeni şifre (değiştirmek istemiyorsanız boş bırakın)',suffixIcon:IconButton(onPressed:()=>setState(()=>hideNew=!hideNew),icon:Icon(hideNew?Icons.visibility:Icons.visibility_off)))),const SizedBox(height:20),FilledButton.icon(onPressed:busy?null:save,icon:busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save),label:const Text('DEĞİŞİKLİKLERİ KAYDET'))]));
+}
+
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key});
   @override
@@ -296,14 +334,19 @@ class _ReportsPageState extends State<ReportsPage> {
   DateTime get start {
     final n = DateTime.now();
     if (period == 'Bugün') return DateTime(n.year, n.month, n.day);
-    if (period == 'Bu hafta') return DateTime(n.year, n.month, n.day).subtract(Duration(days: n.weekday - 1));
+    if (period == 'Son 7 gün') return DateTime(n.year, n.month, n.day).subtract(const Duration(days: 6));
     if (period == 'Bu ay') return DateTime(n.year, n.month, 1);
+    if (period == 'Geçen ay') return DateTime(n.year, n.month - 1, 1);
     return DateTime(2000);
   }
 
   @override
   Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: tenantCollection('sales').orderBy('createdAt', descending: true).limit(1500).snapshots(),
+    stream: (period == 'Tüm zamanlar'
+      ? tenantCollection('sales').orderBy('createdAt', descending: true)
+      : (period == 'Geçen ay'
+        ? tenantCollection('sales').where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start)).where('createdAt', isLessThan: Timestamp.fromDate(DateTime(DateTime.now().year, DateTime.now().month, 1))).orderBy('createdAt', descending: true)
+        : tenantCollection('sales').where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start)).orderBy('createdAt', descending: true))).snapshots(),
     builder: (context, snap) {
       if (snap.hasError) return Center(child: Text('Rapor hatası: ${snap.error}'));
       if (!snap.hasData) return const Center(child: CircularProgressIndicator());
@@ -311,7 +354,9 @@ class _ReportsPageState extends State<ReportsPage> {
         final created = doc.data()['createdAt'];
         if (period == 'Tüm zamanlar') return true;
         if (created is! Timestamp) return false;
-        return !created.toDate().isBefore(start);
+        final dt = created.toDate();
+        if (period == 'Geçen ay') { final n=DateTime.now(); return !dt.isBefore(start) && dt.isBefore(DateTime(n.year,n.month,1)); }
+        return !dt.isBefore(start);
       }).toList();
       double revenue = 0, cash = 0, card = 0, credit = 0, profit = 0;
       final Map<String, int> units = {};
@@ -340,7 +385,7 @@ class _ReportsPageState extends State<ReportsPage> {
           DropdownButtonFormField<String>(
             value: period,
             decoration: const InputDecoration(labelText: 'Rapor dönemi'),
-            items: ['Bugün', 'Bu hafta', 'Bu ay', 'Tüm zamanlar'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
+            items: ['Bugün', 'Son 7 gün', 'Bu ay', 'Geçen ay', 'Tüm zamanlar'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
             onChanged: (v) => setState(() => period = v ?? 'Bugün'),
           ),
           const SizedBox(height: 12),

@@ -28,6 +28,12 @@ service cloud.firestore {
         && request.resource.data.active == true
       );
       allow update: if apmAdmin() || (
+        signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email','name'])
+        && request.resource.data.businessId == resource.data.businessId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.active == resource.data.active
+      ) || (
         signedIn() && tenantAdmin(resource.data.businessId)
         && request.resource.data.businessId == resource.data.businessId
         && request.resource.data.role == 'staff'
