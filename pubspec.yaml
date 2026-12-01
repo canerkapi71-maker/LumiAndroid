@@ -1,5 +1,5 @@
-name: apm_zucaciye
-description: Züccaciye ürün, fiyat ve stok takip uygulaması
+name: isletmem
+description: İşletme satış, stok ve cari takip uygulaması
 publish_to: "none"
 version: 1.0.0+1
 

@@ -5,67 +5,43 @@ service cloud.firestore {
     function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function activeUser() { return hasProfile() && profile().active == true; }
-    function apmAdmin() { return activeUser() && profile().role == 'apm_admin'; }
-    function tenantUser(businessId) {
-      return activeUser()
-        && profile().businessId == businessId
-        && exists(/databases/$(database)/documents/businesses/$(businessId))
-        && get(/databases/$(database)/documents/businesses/$(businessId)).data.active == true;
-    }
-    function tenantAdmin(businessId) { return tenantUser(businessId) && profile().role == 'admin'; }
-    function allowed(businessId, key) {
-      return tenantAdmin(businessId) || (tenantUser(businessId) && profile().permissions[key] == true);
-    }
+    function admin() { return activeUser() && profile().role == 'admin'; }
+    function allowed(key) { return admin() || (activeUser() && profile().permissions[key] == true); }
+    function canProducts() { return allowed('products'); }
+    function canStock() { return allowed('stock'); }
+    function canSales() { return allowed('sales'); }
+    function canCustomers() { return allowed('customers'); }
+    function canReports() { return allowed('reports'); }
 
-    // Global user directory. APM admins can provision tenant owners; tenant admins can provision staff only in their own business.
     match /users/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || apmAdmin() || (resource.data.businessId == profile().businessId && tenantAdmin(resource.data.businessId)));
-      allow list: if apmAdmin() || (activeUser() && profile().role == 'admin' && resource.data.businessId == profile().businessId);
-      allow create: if apmAdmin() || (
-        signedIn() && tenantAdmin(profile().businessId)
-        && request.resource.data.businessId == profile().businessId
-        && request.resource.data.role == 'staff'
-        && request.resource.data.active == true
-      );
-      allow update: if apmAdmin() || (
-        signedIn() && tenantAdmin(resource.data.businessId)
-        && request.resource.data.businessId == resource.data.businessId
-        && request.resource.data.role == 'staff'
-      );
-      allow delete: if apmAdmin() || (signedIn() && tenantAdmin(resource.data.businessId) && resource.data.role == 'staff');
+      allow read: if admin() || (signedIn() && request.auth.uid == uid);
+      allow create: if admin();
+      allow update, delete: if admin();
     }
-
-    match /businesses/{businessId} {
-      allow create: if apmAdmin() && request.resource.data.businessId == businessId;
-      allow get, list: if apmAdmin() || tenantUser(businessId);
-      allow update: if apmAdmin();
-      allow delete: if false;
-
-      match /products/{productId} {
-        allow read: if tenantUser(businessId);
-        allow create, delete: if allowed(businessId, 'products');
-        allow update: if allowed(businessId, 'products') || ((allowed(businessId, 'stock') || allowed(businessId, 'sales')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock','updatedAt']));
-      }
-      match /stock_movements/{movementId} {
-        allow read: if allowed(businessId, 'stock') || allowed(businessId, 'reports');
-        allow create: if allowed(businessId, 'stock') || allowed(businessId, 'sales');
-        allow update, delete: if tenantAdmin(businessId);
-      }
-      match /sales/{saleId} {
-        allow read: if allowed(businessId, 'reports');
-        allow create: if allowed(businessId, 'sales');
-        allow update, delete: if tenantAdmin(businessId);
-      }
-      match /customers/{customerId} {
-        allow read: if allowed(businessId, 'customers') || allowed(businessId, 'sales') || allowed(businessId, 'reports');
-        allow create, delete: if allowed(businessId, 'customers');
-        allow update: if allowed(businessId, 'customers') || (allowed(businessId, 'sales') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','updatedAt']));
-      }
-      match /customer_transactions/{transactionId} {
-        allow read: if allowed(businessId, 'customers') || allowed(businessId, 'reports');
-        allow create: if allowed(businessId, 'customers') || allowed(businessId, 'sales');
-        allow update, delete: if tenantAdmin(businessId);
-      }
+    match /products/{productId} {
+      allow read: if activeUser();
+      allow create, delete: if canProducts();
+      allow update: if canProducts() || ((canStock() || canSales()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']));
+    }
+    match /stock_movements/{movementId} {
+      allow read: if canStock() || canReports();
+      allow create: if canStock() || canSales();
+      allow update, delete: if admin();
+    }
+    match /sales/{saleId} {
+      allow read: if canReports();
+      allow create: if canSales();
+      allow update, delete: if admin();
+    }
+    match /customers/{customerId} {
+      allow read: if canCustomers() || canSales() || canReports();
+      allow create, delete: if canCustomers();
+      allow update: if canCustomers() || (canSales() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
+    }
+    match /customer_transactions/{transactionId} {
+      allow read: if canCustomers() || canReports();
+      allow create: if canCustomers() || canSales();
+      allow update, delete: if admin();
     }
   }
 }
