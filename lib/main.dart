@@ -754,6 +754,7 @@ class AttendancePage extends StatelessWidget{
  sectionTitle('Son personel kayıtları'),...s.data!.docs.map((d){final x=d.data();return ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(x['name']??'Personel'),subtitle:Text('Giriş: ${dateText(x['checkInAt'])}\nÇıkış: ${dateText(x['checkOutAt'])}'),isThreeLine:true);})
  ]);})));
  }
+}
 
 Future<void> exportSalesExcel(String period,List<QueryDocumentSnapshot<Map<String,dynamic>>> sales)async{
  final book=xls.Excel.createExcel();final sheet=book['Satışlar'];sheet.appendRow([xls.TextCellValue('Tarih'),xls.TextCellValue('Ödeme'),xls.TextCellValue('Toplam (TL)'),xls.TextCellValue('Ürünler')]);
@@ -811,7 +812,68 @@ class _StockCountPageState extends State<StockCountPage>{
    if(changed>0)await batch.commit();if(mounted)showMsg(context,'Sayım tamamlandı. $changed ürünün stoğu güncellendi.');
   }catch(e){showMsg(context,'Sayım kaydedilemedi: $e');}finally{if(mounted)setState(()=>busy=false);}
  }
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Stok sayımı')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('products').orderBy('name').snapshots(),builder:(context,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());final docs=s.data!.docs;return Column(children:[const Padding(padding:EdgeInsets.all(12),child:Text('Raf ve depodaki gerçek miktarı girin. Boş bırakılan ürünler değişmeden kalır.',style:TextStyle(color:muted))),Expanded(child:ListView.builder(itemCount:docs.length,itemBuilder:(c,i){final d=docs[i];final x=d.data();final ctl=counts.putIfAbsent(d.id,()=>TextEditingController(text:'${x['stock']??0}'));return Card(child:ListTile(title:Text(x['name']??''),subtitle:Text('Sistem stoğu: ${x['stock']??0}'),trailing:SizedBox(width:105,child:TextField(controller:ctl,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Sayım',isDense:true))));})),Padding(padding:const EdgeInsets.all(12),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:()=>saveCounts(docs),icon:const Icon(Icons.fact_check),label:Text(busy?'Kaydediliyor...':'SAYIMI KAYDET'))))]);}));
+ @override
+ Widget build(BuildContext context) => Scaffold(
+  appBar: AppBar(title: const Text('Stok sayımı')),
+  body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+   stream: tenantCollection('products').orderBy('name').snapshots(),
+   builder: (context, snapshot) {
+    if (!snapshot.hasData) {
+     return const Center(child: CircularProgressIndicator());
+    }
+    final docs = snapshot.data!.docs;
+    return Column(
+     children: [
+      const Padding(
+       padding: EdgeInsets.all(12),
+       child: Text(
+        'Raf ve depodaki gerçek miktarı girin. Boş bırakılan ürünler değişmeden kalır.',
+        style: TextStyle(color: muted),
+       ),
+      ),
+      Expanded(
+       child: ListView.builder(
+        itemCount: docs.length,
+        itemBuilder: (context, index) {
+         final doc = docs[index];
+         final data = doc.data();
+         final controller = counts.putIfAbsent(
+          doc.id,
+          () => TextEditingController(text: '${data['stock'] ?? 0}'),
+         );
+         return Card(
+          child: ListTile(
+           title: Text(data['name'] ?? ''),
+           subtitle: Text('Sistem stoğu: ${data['stock'] ?? 0}'),
+           trailing: SizedBox(
+            width: 105,
+            child: TextField(
+             controller: controller,
+             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+             decoration: const InputDecoration(labelText: 'Sayım', isDense: true),
+            ),
+           ),
+          ),
+         );
+        },
+       ),
+      ),
+      Padding(
+       padding: const EdgeInsets.all(12),
+       child: SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+         onPressed: busy ? null : () => saveCounts(docs),
+         icon: const Icon(Icons.fact_check),
+         label: Text(busy ? 'Kaydediliyor...' : 'SAYIMI KAYDET'),
+        ),
+       ),
+      ),
+     ],
+    );
+   },
+  ),
+ );
  }
 }
 
