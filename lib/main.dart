@@ -566,9 +566,8 @@ class AttendancePage extends StatelessWidget{
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Personel devam takibi')),body:StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:tenantCollection('attendance').doc('${auth.currentUser!.uid}_$today').snapshots(),builder:(context,mine)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:tenantCollection('attendance').orderBy('createdAt',descending:true).limit(100).snapshots(),builder:(context,s){if(s.hasError)return Center(child:Text('Kayıtlar yüklenemedi: ${s.error}'));if(!s.hasData)return const Center(child:CircularProgressIndicator());final me=mine.data?.data();final working=me!=null&&me['checkOutAt']==null;return ListView(padding:const EdgeInsets.all(14),children:[
  Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[Text(working?'Mesainiz devam ediyor':'Mesai kaydınız bulunmuyor',style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:12),FilledButton.icon(onPressed:()=>toggle(context,{'name':auth.currentUser?.displayName??'Personel'}),icon:Icon(working?Icons.logout:Icons.login),label:Text(working?'ÇIKIŞ YAP':'İŞE GİRİŞ YAP'))]))),
  sectionTitle('Son personel kayıtları'),...s.data!.docs.map((d){final x=d.data();return ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(x['name']??'Personel'),subtitle:Text('Giriş: ${dateText(x['checkInAt'])}\nÇıkış: ${dateText(x['checkOutAt'])}'),isThreeLine:true);})
- ]);})));
+  ]); })));
  }
-}
 
 Future<void> exportSalesExcel(String period,List<QueryDocumentSnapshot<Map<String,dynamic>>> sales)async{
  final book=xls.Excel.createExcel();final sheet=book['Satışlar'];sheet.appendRow([xls.TextCellValue('Tarih'),xls.TextCellValue('Ödeme'),xls.TextCellValue('Toplam (TL)'),xls.TextCellValue('Ürünler')]);
