@@ -1,25 +1,32 @@
-APM ZÜCCACİYE – FIREBASE ÜCRETSİZ KURULUM
+APM ZÜCCACİYE – ÇOKLU İŞLETME / ÜCRETSİZ FIREBASE SPARK KURULUMU
 
-1) Firebase Console > Authentication > Sign-in method:
-   Email/Password açık olmalı.
+ÖNEMLİ: Uygulama tek Firebase projesi kullanır. Her işletmenin verileri businesses/{businessId}/... altında tutulur. Firebase Storage ve Cloud Functions kullanılmaz.
 
-2) Firebase Console > Firestore Database > Rules:
-   Proje içindeki firestore.rules dosyasının tamamını kopyalayıp Rules alanına yapıştırın ve Publish/Yayınla'ya basın.
+1) Firebase Console > Authentication > Sign-in method bölümünde Email/Password girişini açın.
+2) Firestore Database oluşturun.
+3) Projedeki firestore.rules dosyasının TAMAMINI Firestore Rules alanına yapıştırıp Publish/Yayınla'ya basın.
+4) İlk APM merkez hesabını oluşturun:
+   - Authentication > Users > Add user ile kendi APM yönetici e-postanızı ve şifrenizi oluşturun.
+   - Oluşan kullanıcının UID değerini kopyalayın.
+   - Firestore > Data > Start collection: users
+   - Document ID: Authentication UID
+   - Alanlar:
+       name          string   APM Merkez
+       email         string   (APM merkez e-postanız)
+       role          string   apm_admin
+       active        boolean  true
+       permissions   map      boş map {}
+   - Bu ilk apm_admin profilini yalnızca Firebase Console'dan elle oluşturun. Güvenlik için uygulama içinden herkesin kendini APM yöneticisi yapmasına izin verilmez.
 
-3) İlk yönetici hesabı:
-   Authentication > Users kısmında yönetici e-postasıyla oluşturduğunuz hesabın UID değerini kopyalayın.
-   Firestore > Data > Start collection:
-     Collection ID: users
-     Document ID: (Authentication ekranından kopyalanan UID)
-   Alanlar:
-     name       string   Yönetici
-     email      string   yöneticinin e-posta adresi
-     role       string   admin
-     active     boolean  true
-     permissions map     boş map {}
+5) Uygulamaya APM merkez hesabıyla giriş yapın. 'İşletme oluştur' düğmesinden işletme bilgilerini ve ilk yönetici hesabını açın. İlk yönetici e-posta/şifresi işletme sahibine güvenli şekilde iletilmelidir.
+6) İşletme yöneticisi kendi hesabıyla giriş yapar. Diğer > Personel ve yetkiler bölümünden personel hesapları oluşturabilir ve yetkilerini yönetebilir.
+7) Her işletmenin ürün, stok hareketi, satış, cari ve cari işlem verileri kendi işletme alanında saklanır. İşletme kullanıcıları başka işletmelerin verilerini okuyamaz.
 
-4) Firebase Storage açmayın. Uygulama ürün fotoğrafı yüklemez ve Firebase Storage paketini kullanmaz.
+VERİ TAŞIMA NOTU:
+Bu sürüm yeni çoklu işletme veri yapısına geçer. Eski sürümde kök koleksiyonlarda bulunan products, sales, customers, stock_movements ve customer_transactions kayıtları otomatik taşınmaz. Mevcut tek işletmenin verileri kullanılacaksa, o kayıtlar ilgili businesses/{businessId}/ alt koleksiyonlarına Firebase Console veya güvenilir bir taşıma aracıyla aktarılmalıdır. Eski verileri silmeyin; önce yedek alın.
 
-5) GitHub deposuna proje içeriğini yükleyin. Actions sekmesinden Android APK iş akışını çalıştırın. Başarılı derlemeden sonra apm-zucaciye-apk Artifact'ini indirin.
+ÜCRETSİZ PLAN NOTU:
+Spark planı ücretsiz kota sınırlarıyla çalışır. Cloud Functions kullanılmadığı için APM merkez hesabı ve işletme yöneticisi hesapları uygulamada ikincil Firebase Auth oturumu ile oluşturulur. Firestore ve Authentication kullanımı proje genelindeki ücretsiz kotalara tabidir; limitsiz kullanım garantisi yoktur.
 
-Not: PDF paylaşımında Android paylaşım ekranı açılır. Buradan WhatsApp'ı seçerek müşteriye gönderebilirsiniz. Uygulama WhatsApp'a kendiliğinden mesaj göndermez.
+APK:
+GitHub deposuna proje içeriğini yükleyin. Actions sekmesinden Android APK iş akışını çalıştırın. Başarılı derlemeden sonra apm-zucaciye-apk Artifact'ini indirin.
