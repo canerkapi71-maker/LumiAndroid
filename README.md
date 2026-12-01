@@ -13,3 +13,11 @@ Kurulum ve eski verilerin taşınması için `FIREBASE_KURULUM.txt` dosyasını 
 - Stok ekranında minimum stok ve son kullanma tarihi alanları varsa gösterilir; minimum stok yoksa varsayılan eşik 5'tir.
 
 Firebase Console > Firestore Rules bölümünde güncellenmiş firestore.rules dosyasını yayınlamadan yeni modüller veri yazamaz/okuyamaz. Eski koleksiyonlar ve mevcut businessId yapısı değiştirilmemiştir.
+
+## Çevrimdışı çalışma
+- Android Firestore kalıcı önbelleği etkinleştirildi. Daha önce cihazda görüntülenen Firestore kayıtları çevrimdışı açılabilir.
+- Ürün, satış, stok hareketi, cari ödeme ve gelir-gider gibi Firestore yazmaları yerel kuyruğa alınır; bağlantı geldiğinde Firestore bunları otomatik senkronize eder.
+- Satış/stok/cari ödeme işlemleri çevrimdışı kullanılabilsin diye transaction yerine yerel önbellekten okuma + batch yazma kullanır.
+- İlk oturum açma ve işletme/kullanıcı yetkilendirmesinin cihaza indirilmesi için internet gerekir. Sonraki açılışlarda Firebase oturumu cihazda duruyorsa internet olmadan uygulama açılır.
+- Uygulamayı çevrimdışı kullanmadan önce internet varken giriş yapın ve Ürünler, Stok, Cari, Kasa gibi kullanacağınız modülleri açarak verilerin cihaz önbelleğine alınmasını sağlayın. Uygulamadan çıkış yapmayın; çıkış Firebase oturumunu kapatır.
+- Çevrimdışı farklı cihazlarda eşzamanlı stok işlemi yapılırsa stok çakışması yaşanabilir. Tek cihaz çevrimdışı kullanım için uygundur; bağlantı gelince bekleyen yazmalar gönderilir.
